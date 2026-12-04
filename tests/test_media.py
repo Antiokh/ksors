@@ -27,6 +27,13 @@ class MediaTests(unittest.TestCase):
             self.assertEqual(output.format, "WEBP")
             self.assertNotIn(274, output.getexif())
 
+    def test_default_photo_size(self):
+        image = Image.effect_noise((1600, 800), 80).convert("RGB")
+        result, reason = convert(encoded(image, "JPEG", quality=98))
+        self.assertEqual(reason, "webp")
+        with Image.open(io.BytesIO(result)) as output:
+            self.assertEqual(output.size, (1000, 500))
+
     def test_lossless_alpha(self):
         image = Image.new("RGBA", (600, 600), (200, 40, 20, 128))
         data = encoded(image, "PNG", compress_level=0)

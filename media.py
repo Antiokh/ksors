@@ -14,7 +14,7 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def convert(data, quality=82, max_side=2400):
+def convert(data, quality=82, max_side=1000):
     """Return (WebP bytes or None, reason). Never overwrite the source."""
     if not 1 <= quality <= 100 or not 1 <= max_side <= 16383:
         raise ValueError("Invalid quality or max_side")
@@ -62,7 +62,7 @@ def convert(data, quality=82, max_side=2400):
             return None, "unrecognized_format"
 
 
-def prepare(snapshot, out, quality=82, max_side=2400):
+def prepare(snapshot, out, quality=82, max_side=1000):
     snapshot, out = Path(snapshot), Path(out)
     metadata = json.loads((snapshot / "directus_files.json").read_text(encoding="utf-8-sig"))
     out.mkdir(parents=True, exist_ok=False)
@@ -113,7 +113,7 @@ def main():
     parser.add_argument("--snapshot", default="data/current")
     parser.add_argument("--out", default="data/optimized")
     parser.add_argument("--quality", type=int, choices=range(1, 101), default=82)
-    parser.add_argument("--max-side", type=int, default=2400)
+    parser.add_argument("--max-side", type=int, default=1000)
     args = parser.parse_args()
     return prepare(args.snapshot, args.out, args.quality, args.max_side)
 
