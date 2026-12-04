@@ -1,0 +1,12 @@
+.env
+.env.*
+/data/
+/backup*/
+/exports/
+*.csv
+*.zip
+*.xml
+*.json
+__pycache__/
+.venv/
+.pytest_cache/
