@@ -10,12 +10,12 @@ The repository is public. Never commit API tokens, database exports, private med
 git clone https://github.com/Antiokh/ksors.git
 cd ksors
 py -m pip install -r requirements.txt
-$env:DIRECTUS_URL = 'https://your-cms-host'
-$env:DIRECTUS_TOKEN = Read-Host 'Directus API token'
+$env:DIRECTUS_URL = 'https://sunarodnici.rs/data'
+$env:DIRECTUS_TOKEN = Read-Host 'Directus API token' -MaskInput
 py sync.py export
 ```
 
-Use the API base URL without `/admin`. The initial release is read-only: it does not modify the production CMS.
+The expected API base is `https://sunarodnici.rs/data` (without `/admin`). Verify with `GET /server/ping`. `-MaskInput` requires PowerShell 7.2+. The initial release is read-only: it does not modify the production CMS.
 
 ## Commands
 
@@ -23,5 +23,15 @@ Use the API base URL without `/admin`. The initial release is read-only: it does
 - `py sync.py plan --wxr data/wordpress.xml --snapshot data/current --out data/plan` — compare an original WordPress XML export against Directus, flag ambiguous/missing articles, propose aliases and redirects for matched articles. No writes to CMS. WordPress attachments are not imported yet.
 
 The plan preserves current numeric aliases until the frontend can serve real 301 redirects. The redirect CSV is a proposal, not deployed routing. Review all matches before any import or update.
+
+## Media preparation (local only)
+
+```powershell
+py sync.py export --media --out data/current
+py media.py --snapshot data/current --out data/optimized --quality 82 --max-side 2400
+py -m unittest discover -s tests -v
+```
+
+The optimizer reads downloaded originals by UUID. JPEG photos are resized proportionally and encoded as WebP; PNGs are converted losslessly without resizing, preserving transparency. Animated images, existing WebP, SVG and documents remain unchanged. Derivatives are used only if smaller. Original bytes are never modified. The manifest records old UUIDs, filenames, SHA-256 hashes, candidate paths and errors. Identical derivatives share a file. The command does not upload anything. A later importer will use the manifest to upload only selected files and map references to new UUIDs. Use a fresh output directory for each run. Current-site asset access, reverse proxy routing, permissions and upload acceptance must be verified separately.
 
 Reference: https://directus.com/docs/api/items and https://directus.com/docs/api/schema.
