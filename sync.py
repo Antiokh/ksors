@@ -249,6 +249,11 @@ def main():
     p.add_argument("--out", default="data/plan")
     p.add_argument("--allow-partial", action="store_true")
     p.set_defaults(func=plan)
+    p = sub.add_parser("audit")
+    p.add_argument("--out", default="data/audit")
+    p.add_argument("--users", action="store_true")
+    import audit
+    p.set_defaults(func=audit.run)
     args = parser.parse_args()
     return args.func(args)
 
