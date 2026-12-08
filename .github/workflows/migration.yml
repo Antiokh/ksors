@@ -1,0 +1,32 @@
+name: KSORS migration runner
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'automation/request.json'
+      - 'automation/runner.py'
+      - '.github/workflows/migration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ksors-directus-migration
+  cancel-in-progress: false
+jobs:
+  execute:
+    if: github.repository == 'Antiokh/ksors' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate runner
+        run: python3 -m py_compile automation/runner.py
+      - name: Execute approved request
+        env:
+          DATA_ACCESS: ${{ secrets.DATA_ACCESS }}
+          DIRECTUS_URL: ${{ vars.DIRECTUS_URL || secrets.DIRECTUS_URL }}
+          DIRECTUS_TOKEN: ${{ secrets.DIRECTUS_TOKEN }}
+        run: python3 automation/runner.py
