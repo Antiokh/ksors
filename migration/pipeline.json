@@ -8,7 +8,12 @@
       "depends_on": [],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0010_export_snapshot.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0010_export_snapshot/",
+        "runs": "migration/runs/0010/"
+      }
     },
     {
       "id": "0020",
@@ -18,7 +23,12 @@
       ],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0020_reconcile_legacy.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0020_reconcile_legacy/",
+        "runs": "migration/runs/0020/"
+      }
     },
     {
       "id": "0030",
@@ -28,7 +38,12 @@
       ],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0030_restore_drafts.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0030_restore_drafts/",
+        "runs": "migration/runs/0030/"
+      }
     },
     {
       "id": "0040",
@@ -38,7 +53,12 @@
       ],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0040_import_missing_articles.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0040_import_missing_articles/",
+        "runs": "migration/runs/0040/"
+      }
     },
     {
       "id": "0050",
@@ -48,7 +68,12 @@
       ],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0050_audit_and_prepare_reimport.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0050_audit_and_prepare_reimport/",
+        "runs": "migration/runs/0050/"
+      }
     },
     {
       "id": "0060",
@@ -58,7 +83,12 @@
       ],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0060_reimport_media.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0060_reimport_media/",
+        "runs": "migration/runs/0060/"
+      }
     },
     {
       "id": "0070",
@@ -68,7 +98,12 @@
       ],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0070_restore_residual_media.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0070_restore_residual_media/",
+        "runs": "migration/runs/0070/"
+      }
     },
     {
       "id": "0080",
@@ -78,7 +113,12 @@
       ],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0080_inventory_storage.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0080_inventory_storage/",
+        "runs": "migration/runs/0080/"
+      }
     },
     {
       "id": "0090",
@@ -88,7 +128,12 @@
       ],
       "entrypoint": null,
       "target_entrypoint": "migration/steps/0090_optimize_storage_batch.py",
-      "implementation": "historical_unported"
+      "implementation": "historical_archived",
+      "archive": {
+        "repository": "Antiokh/ksors-data",
+        "scripts": "migration/steps/0090_optimize_storage_batch/",
+        "runs": "migration/runs/0090/"
+      }
     },
     {
       "id": "0100",
@@ -112,9 +157,15 @@
       "depends_on": [
         "0100"
       ],
-      "entrypoint": null,
+      "entrypoint": "migration/steps/0110_review_ambiguous_storage.py",
       "target_entrypoint": "migration/steps/0110_review_ambiguous_storage.py",
-      "implementation": "planned"
+      "implementation": "numbered_preview",
+      "modes": [
+        "preview"
+      ],
+      "dependency_proofs": {
+        "0100": "legacy_storage_apply"
+      }
     },
     {
       "id": "0120",

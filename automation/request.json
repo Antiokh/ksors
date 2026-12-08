@@ -1,6 +1,6 @@
 {
-  "id": "0100-verify-20261208",
-  "stage": "0100",
-  "mode": "verify",
-  "spec_sha": "4ff945bf68a30ee98aaf1c9ffd8e304d00919a36"
+  "id": "0110-preview-20261208",
+  "stage": "0110",
+  "mode": "preview",
+  "spec_sha": "8ce4bab3ed974f5895601b170e83f3628108aa8b"
 }
