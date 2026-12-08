@@ -12,6 +12,23 @@ def visible(value):
 def blank(value):
     return not visible(value).replace("\u200b","").replace("\ufeff","").strip()
 
+def classify_junctions(rows, article_ids, category_ids, historical):
+    """Only exact pre-existing null-parent rows may be isolated, never silently discarded."""
+    require(len({r["id"] for r in rows})==len(rows), "duplicate_category_junction_id")
+    require(len({r["id"] for r in historical})==len(historical), "duplicate_baseline_junction_id")
+    baseline={r["id"]:r for r in historical if r["article_id"] is None}
+    known=[]
+    unexpected=[]
+    valid=[]
+    for r in rows:
+        if r["article_id"] in article_ids and r["article_category_id"] in category_ids:
+            valid.append(r)
+        elif r["article_id"] is None and r["article_category_id"] in category_ids and baseline.get(r["id"])==r:
+            known.append(r)
+        else:
+            unexpected.append({"row":r,"missing_article":r["article_id"] not in article_ids,"missing_category":r["article_category_id"] not in category_ids,"baseline_row":baseline.get(r["id"])})
+    return valid,known,unexpected,sorted(set(baseline)-{r["id"] for r in known})
+
 def classify(row,historical,category_ids,consolidated):
     text=row.get("text") or ""
     body=visible(text)
@@ -30,7 +47,7 @@ def classify(row,historical,category_ids,consolidated):
     return {"id":row["id"],"wp_id":historical["wp_id"],"status":row["status"],"title":row.get("title"),"alias":row.get("alias"),"date":row.get("date"),"updated_at":row.get("updated_at"),"category_ids":category_ids,"body_sha256":sha(text.encode()),"body_visible_chars":len(body),"leader_sha256":sha((row.get("leader_text") or "").encode()),"announce_sha256":sha((row.get("announce_text") or "").encode()),"baseline_body_sha256":historical.get("baseline_body_sha256"),"source_body_sha256":historical.get("source_body_sha256"),"historical_flags":old_flags,"issues":issues}
 
 def run(ctx,spec,report):
-    require(ctx.mode=="preview" and set(spec)=={"stage","mode","state_sha","mapping","content_proof"},"invalid_editorial_spec")
+    require(ctx.mode=="preview" and set(spec)=={"stage","mode","state_sha","mapping","content_proof","category_baseline"},"invalid_editorial_spec")
     require(ctx.state["stages"]["0160"]["status"]=="preview_pending" and spec["content_proof"]==ctx.state["stages"]["0150"]["proof"],"editorial_dependency_binding")
     proof=verify_proof(ctx.private,spec["content_proof"])
     mapping,_=ctx.private.read(spec["mapping"]["path"],spec["mapping"]["sha"])
@@ -46,9 +63,17 @@ def run(ctx,spec,report):
     require(len(rows)==len(byid) and set(byid)==set(mapped)|protected|excluded,"live_article_scope_drift")
     cats=api.many("/items/article_article_category","id,article_id,article_category_id,sort")
     category_ids={r["id"] for r in api.many("/items/article_category","id")}
-    require(all(r["article_id"] in byid and r["article_category_id"] in category_ids for r in cats),"orphaned_category_relation")
+    pin=spec["category_baseline"]
+    require(pin=={k:ctx.state["stages"]["0160"]["historical_category_junctions"][k] for k in ("path","sha")},"category_baseline_binding")
+    historical,_=ctx.private.read(pin["path"],pin["sha"])
+    require(isinstance(historical,list) and len(historical)==872 and sum(r["article_id"] is None for r in historical)==411,"category_baseline_scope")
+    valid,known,unexpected,absent=classify_junctions(cats,set(byid),category_ids,historical)
+    diagnostics={"baseline":pin,"total_live":len(cats),"valid_live":len(valid),"historical_null_parent_count":len(known),"historical_null_parent_rows":known,"unexpected_invalid_count":len(unexpected),"unexpected_invalid_rows":unexpected,"historical_null_parent_ids_not_matched":absent,"deletion_authorized":False}
+    ctx.private.write(ctx.root+"/journals/category-junction-diagnostics.json",diagnostics)
+    report.update(category_junction_count=len(cats),valid_category_junction_count=len(valid),historical_null_parent_count=len(known),unexpected_invalid_category_junction_count=len(unexpected),category_junction_diagnostic="journals/category-junction-diagnostics.json")
+    require(not unexpected,"unexpected_orphaned_category_relation")
     rels=collections.defaultdict(set)
-    for r in cats:
+    for r in valid:
         rels[r["article_id"]].add(r["article_category_id"])
     for r in proof["results"]:
         current=byid[r["ids"][0]]
