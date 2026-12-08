@@ -1,4 +1,5 @@
 {
-  "id": "smoke-20261208",
-  "task": "smoke"
+  "id": "read-smoke-20261208",
+  "task": "read",
+  "spec_sha": "dd8c47954779093370866f0453abf34485507933"
 }
