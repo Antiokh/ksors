@@ -157,7 +157,7 @@ class AssetLinks(HTMLParser):
                 u=urlsplit(v)
                 if u.scheme not in ("","https","http") or (u.netloc and u.hostname not in ("sunarodnici.rs","www.sunarodnici.rs")):
                     continue
-                match=re.fullmatch(r"/data/assets/("+UUID.pattern+r")(?:/[^/]+|\.[a-zA-Z0-9]+)?",unquote(u.path))
+                match=re.fullmatch(r"/data/assets/("+UUID.pattern.removeprefix("(?i)")+r")(?:/[^/]+|\.[a-zA-Z0-9]+)?",unquote(u.path),flags=re.I)
                 if match:
                     self.ids.add(match[1].lower())
             except ValueError:

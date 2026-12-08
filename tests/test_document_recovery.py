@@ -19,6 +19,7 @@ class DocumentRecoveryTests(unittest.TestCase):
         uid="05775c25-397a-41da-995c-2d98cd33b2c1"
         self.assertEqual(self.mod.AssetLinks('<a href="/data/assets/'+uid+'">x</a>').ids,{uid})
         self.assertFalse(self.mod.AssetLinks('<a href="https://other.test/data/assets/'+uid+'">x</a>'+uid).ids)
+        self.assertEqual(self.mod.AssetLinks('<a href="https://sunarodnici.rs/data/assets/'+uid.upper()+'.pdf?download=1">x</a>').ids,{uid})
     def test_source_links(self):
         self.assertEqual(Links('<a href="http://sunarodnici.rs/wp-content/uploads/2020/11/a%20b.pdf">x</a>').paths,{"2020/11/a b.pdf"})
         self.assertIsNone(wp_path("https://other.test/wp-content/uploads/a.pdf"))
