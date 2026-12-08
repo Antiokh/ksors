@@ -1,0 +1,30 @@
+import unittest
+from unittest.mock import Mock
+from migration.pipeline import load_manifest,load_stage,resolve,verify_proof
+from migration.common.runtime import MigrationError
+
+class DuplicateReviewTests(unittest.TestCase):
+    def test_preview_only(self):
+        steps=load_manifest()
+        mod=load_stage(steps["0150"])
+        p={"id":"0150-test","stage":"0150","mode":"preview","spec_sha":"a"*40}
+        self.assertEqual(resolve(p,steps)[1],"preview")
+        with self.assertRaises(MigrationError):
+            resolve(dict(p,mode="apply"),steps)
+    def test_pair_title_not_proof(self):
+        mod=load_stage(load_manifest()["0150"])
+        a={"id":1,"title":"Same","text":"<p>First</p>"}
+        b={"id":2,"title":"Same","text":"<p>Second</p>"}
+        r=mod.pair(a,b,"historical_candidate",{2},{1:10})
+        self.assertTrue(r["same_title"])
+        self.assertFalse(r["same_readable_text"])
+        self.assertEqual(r["protected_ids"],[2])
+        self.assertEqual(r["state"],"editorial_comparison_required")
+        b["text"]=a["text"]
+        self.assertEqual(mod.pair(a,b,"route_collision",set(),{})["state"],"route_collision_review")
+    def test_recovery_proof_rejects_incomplete(self):
+        proof={"path":"migration/runs/0140/0140-test/123-1/report.json","sha":"a"*40,"kind":"numbered_image_recovery_reconciliation","expected_count":1}
+        private=Mock()
+        private.read.return_value=({"stage":"0140","status":"ok"},"a"*40)
+        with self.assertRaises(MigrationError):
+            verify_proof(private,proof)

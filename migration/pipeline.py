@@ -24,7 +24,7 @@ def load_manifest(path=None):
             modes = step.get("modes")
             require(isinstance(modes, list) and bool(modes) and set(modes) <= MODES, "invalid_stage_modes")
             proofs = step.get("dependency_proofs", {})
-            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply","numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review") for v in proofs.values()), "invalid_dependency_proof_types")
+            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply","numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review","numbered_image_recovery_reconciliation") for v in proofs.values()), "invalid_dependency_proof_types")
         seen[sid] = step
     return seen
 
@@ -63,6 +63,8 @@ def verify_proof(private, proof):
         require(re.fullmatch(r"migration/runs/0120/0120-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 14, "unexpected_pdf_video_proof")
     elif kind == "numbered_document_originals_review":
         require(re.fullmatch(r"migration/runs/0130/0130-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 7, "unexpected_document_originals_proof")
+    elif kind == "numbered_image_recovery_reconciliation":
+        require(re.fullmatch(r"migration/runs/0140/0140-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 1, "unexpected_image_recovery_proof")
     else:
         raise MigrationError("unsupported_proof_kind")
     data, digest = private.read(path, proof["sha"])
@@ -85,6 +87,12 @@ def verify_proof(private, proof):
         rows = data.get("results", [])
         counts = {"archive_only_review":4,"explicit_link_review":3}
         require(data.get("stage") == "0130" and data.get("mode") == "preview" and data.get("status") == "ok" and data.get("directus_write") is False and len(rows) == n and len({r.get("sha256") for r in rows}) == n and all(r.get("original_verified") is True and isinstance(r.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", r["sha256"]) and type(r.get("bytes")) is int and r["bytes"] > 0 for r in rows) and data.get("counts") == counts and all(sum(r.get("state")==k for r in rows)==v for k,v in counts.items()) and sum(r["bytes"] for r in rows)==data.get("verified_original_bytes")==1047804 and data.get("file_records_deleted")==0 and data.get("articles_modified")==0 and data.get("documents_modified")==0 and data.get("checks")=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"}, "dependency_document_originals_incomplete")
+    elif kind == "numbered_image_recovery_reconciliation":
+        rows=data.get("results", [])
+        require(data.get("stage")=="0140" and data.get("mode")=="preview" and data.get("status")=="ok" and data.get("directus_write") is False and data.get("checks")=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"} and data.get("counts")=={"verified":1,"unresolved":6} and data.get("prior_files_uploaded")==data.get("prior_articles_modified")==1 and data.get("files_uploaded")==data.get("articles_modified")==data.get("file_records_deleted")==0 and len(rows)==n, "dependency_image_recovery_incomplete")
+        row=rows[0]
+        diff=row.get("diff",{})
+        require(row.get("state")=="verified" and row.get("public_verified") is True and row.get("other_fields_unchanged") is True and diff.get("text_matches_intent") is True and diff.get("unexpected_fields")==[] and diff.get("keys_equal") is True and diff.get("current_new_url_count")==1 and diff.get("current_old_url_count")==0 and row.get("bytes_after")==42050 and row.get("bytes_before_original")==130016, "dependency_image_reference_unverified")
     return data
 
 def check_dependencies(private, step, state):

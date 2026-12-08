@@ -222,9 +222,15 @@
       "depends_on": [
         "0140"
       ],
-      "entrypoint": null,
+      "entrypoint": "migration/steps/0150_reconcile_duplicates.py",
       "target_entrypoint": "migration/steps/0150_reconcile_duplicates.py",
-      "implementation": "planned"
+      "implementation": "numbered_preview",
+      "modes": [
+        "preview"
+      ],
+      "dependency_proofs": {
+        "0140": "numbered_image_recovery_reconciliation"
+      }
     },
     {
       "id": "0160",
