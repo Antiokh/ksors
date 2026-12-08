@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "activation": "design_only_until_inflight_job_reconciled",
+  "steps": [
+    {
+      "id": "0010",
+      "name": "export_snapshot",
+      "depends_on": [],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0010_export_snapshot.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0020",
+      "name": "reconcile_legacy",
+      "depends_on": [
+        "0010"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0020_reconcile_legacy.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0030",
+      "name": "restore_drafts",
+      "depends_on": [
+        "0020"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0030_restore_drafts.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0040",
+      "name": "import_missing_articles",
+      "depends_on": [
+        "0030"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0040_import_missing_articles.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0050",
+      "name": "audit_and_prepare_reimport",
+      "depends_on": [
+        "0040"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0050_audit_and_prepare_reimport.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0060",
+      "name": "reimport_media",
+      "depends_on": [
+        "0050"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0060_reimport_media.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0070",
+      "name": "restore_residual_media",
+      "depends_on": [
+        "0060"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0070_restore_residual_media.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0080",
+      "name": "inventory_storage",
+      "depends_on": [
+        "0070"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0080_inventory_storage.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0090",
+      "name": "optimize_storage_batch",
+      "depends_on": [
+        "0080"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0090_optimize_storage_batch.py",
+      "implementation": "historical_unported"
+    },
+    {
+      "id": "0100",
+      "name": "optimize_html_images",
+      "depends_on": [
+        "0090"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0100_optimize_html_images.py",
+      "implementation": "legacy_automation",
+      "current_handler": "automation/storage_job.py",
+      "current_tasks": [
+        "storage_preview",
+        "storage_apply"
+      ]
+    },
+    {
+      "id": "0110",
+      "name": "review_ambiguous_storage",
+      "depends_on": [
+        "0100"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0110_review_ambiguous_storage.py",
+      "implementation": "planned"
+    },
+    {
+      "id": "0120",
+      "name": "optimize_pdf_video",
+      "depends_on": [
+        "0110"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0120_optimize_pdf_video.py",
+      "implementation": "planned"
+    },
+    {
+      "id": "0130",
+      "name": "restore_documents",
+      "depends_on": [
+        "0120"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0130_restore_documents.py",
+      "implementation": "planned"
+    },
+    {
+      "id": "0140",
+      "name": "restore_missing_images",
+      "depends_on": [
+        "0130"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0140_restore_missing_images.py",
+      "implementation": "planned"
+    },
+    {
+      "id": "0150",
+      "name": "reconcile_duplicates",
+      "depends_on": [
+        "0140"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0150_reconcile_duplicates.py",
+      "implementation": "planned"
+    },
+    {
+      "id": "0160",
+      "name": "editorial_review",
+      "depends_on": [
+        "0150"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0160_editorial_review.py",
+      "implementation": "planned"
+    },
+    {
+      "id": "0170",
+      "name": "migrate_aliases_and_redirects",
+      "depends_on": [
+        "0160"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0170_migrate_aliases_and_redirects.py",
+      "implementation": "planned"
+    },
+    {
+      "id": "0180",
+      "name": "review_storage_retention",
+      "depends_on": [
+        "0170"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0180_review_storage_retention.py",
+      "implementation": "planned"
+    },
+    {
+      "id": "0190",
+      "name": "verify_seo",
+      "depends_on": [
+        "0180"
+      ],
+      "entrypoint": null,
+      "target_entrypoint": "migration/steps/0190_verify_seo.py",
+      "implementation": "planned"
+    }
+  ]
+}
