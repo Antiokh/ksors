@@ -51,3 +51,5 @@ After an uncertain 0140 apply, run a fresh state-bound read-only reconciliation 
 0150 duplicate merge policy: preserve canonical identity, inherit duplicate's legacy URLs and redirects; choose intentional editorial revisions rather than longest body. Verify route ownership and preservation before retiring duplicates. Guarded 0150 apply currently supports only exact approved document file rewire, with full document snapshot, three exact public/authenticated asset checks and before/after relation inventory, no retries or deletion.
 
 External tools are explicitly declared per implemented stage and mode in tools_by_mode. Non-media production jobs skip system package installation. The dedicated CI media integration job uses preinstalled tools when available and a bounded apt fallback otherwise.
+
+0150 batch merge preview validates the pinned five-pair plan, all live route owners, live schema and incoming relations, exact article and junction snapshots, preserved asset hashes/public availability, and HTTP redirect responses without following redirects. It never modifies Directus or deploys redirects. Missing routing is a blocker, not proof of completed migration.

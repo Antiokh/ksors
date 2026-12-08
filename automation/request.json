@@ -1,6 +1,6 @@
 {
-  "id": "0150-rewire-document-scoped-tools-20261208",
+  "id": "0150-batch-preview-20261208",
   "stage": "0150",
-  "mode": "apply",
-  "spec_sha": "ece18dc1637cab5d7ad4ce6da48c2011b5fef86a"
+  "mode": "preview",
+  "spec_sha": "cc339554e7d3832b6dcdf71144b00d0c2aea1227"
 }

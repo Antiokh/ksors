@@ -56,3 +56,13 @@ class DuplicateReviewTests(unittest.TestCase):
         from migration.common.document_rewire import rewire
         with self.assertRaises(MigrationError):
             rewire(SimpleNamespace(mode="apply"),{}, {})
+
+    def test_batch_route_ownership_and_redirect(self):
+        from migration.common.batch_merge_preview import validate_routes,reaches_target
+        pair={"ids":[1,2],"canonical_before":{"alias":"1"},"redirects":[{"source":"/news/2","target":"/news/1"}]}
+        self.assertEqual(validate_routes([pair],{"/news/1":{1},"/news/2":{2}}),{"/news/2":"/news/1"})
+        with self.assertRaises(MigrationError):
+            validate_routes([pair],{"/news/1":{1},"/news/2":{3}})
+        self.assertTrue(reaches_target({"status":302,"location":"https://sunarodnici.rs/news/1"},"/news/1"))
+        self.assertFalse(reaches_target({"status":200,"location":"/news/1"},"/news/1"))
+        self.assertFalse(reaches_target({"status":302,"location":"https://other.example/news/1"},"/news/1"))

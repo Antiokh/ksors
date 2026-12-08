@@ -33,6 +33,9 @@ def pair(left,right,kind,protected,mapping):
     return {"kind":kind,"ids":[left["id"],right["id"]],"records":[left,right],"protected_ids":[x["id"] for x in (left,right) if x["id"] in protected],"wp_ids":[mapping.get(x["id"]) for x in (left,right)],"same_title":normalized(left.get("title"))==normalized(right.get("title")),"same_readable_text":same_text,"same_html":same_html,"readable_similarity":similarity,"similarity_truncated":len(a)>40000 or len(b)>40000,"body_sha256":[sha(x.encode()) for x in (body1,body2)],"different_fields":different,"state":"route_collision_review" if kind=="route_collision" else "exact_body_review" if same_html or same_text else "editorial_comparison_required"}
 
 def run(ctx,spec,report):
+    if ctx.mode=="preview" and "batch_plan" in spec:
+        from migration.common.batch_merge_preview import preview
+        return preview(ctx,spec,report)
     if ctx.mode=="apply":
         from migration.common.document_rewire import rewire
         return rewire(ctx,spec,report)
