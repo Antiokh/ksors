@@ -1,6 +1,6 @@
 {
-  "id": "0140-verify-recovered-20261208",
+  "id": "0140-apply-recovered-20261208",
   "stage": "0140",
-  "mode": "preview",
-  "spec_sha": "58ba32e0332a93c39a4fc60526f641161432c7b7"
+  "mode": "apply",
+  "spec_sha": "522ad94219f582ac3ac07bab5d505a12f03ef371"
 }
