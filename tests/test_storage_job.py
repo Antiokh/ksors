@@ -106,5 +106,39 @@ class NumberedPipelineGuards(unittest.TestCase):
         self.assertIs(storage_job.job,storage.job)
 
 
+    def test_verify_item_detects_live_metadata_drift_and_uses_journals(self):
+        from unittest.mock import Mock, patch
+        from migration.pipeline import load_stage
+        from migration.common.runtime import MigrationError
+        mod = load_stage(self.stages["0100"])
+        historical = {"task_id":"storage-apply-25-20261208","plan":{"plan_blob":"p"},"preview_sha":"s"}
+        before = {"id":UID,"type":"image/jpeg"}
+        after = {"id":UID,"type":"image/webp","filesize":"2"}
+        row = {"id":UID,"before":before,"after":after,"references":[],"sha256":"a"*64,"source_sha256":"b"*64,"saved_bytes":3,"after_bytes":2,"new_name":"x.webp","public_status":200}
+        intent = {**row,"state":"ready","plan":historical["plan"],"preview_sha":"s"}
+        verified = {"state":"verified","id":UID,"after":after,"sha256":row["sha256"],"saved_bytes":3}
+        private, api = Mock(), Mock()
+        private.read.side_effect = [(intent,"i"),(verified,"v")]
+        api.file.return_value = after
+        with patch.object(mod,"raw_check",return_value=200), patch.object(mod,"recheck_refs"):
+            self.assertEqual(mod.verify_item(private,api,historical,row)["state"],"verified")
+        api.replace.assert_not_called()
+        private.read.side_effect = [(intent,"i"),(verified,"v")]
+        api.file.return_value = dict(after,filesize="3")
+        with self.assertRaises(MigrationError):
+            mod.verify_item(private,api,historical,row)
+        api.replace.assert_not_called()
+
+    def test_wrong_dependency_kind_rejected_before_network(self):
+        from unittest.mock import Mock
+        from migration.pipeline import check_dependencies
+        from migration.common.runtime import MigrationError
+        private = Mock()
+        state = {"schema_version":1,"stages":{"0090":{"status":"verified","proof":{"kind":"legacy_storage_apply"}}}}
+        with self.assertRaises(MigrationError):
+            check_dependencies(private,self.stages["0100"],state)
+        private.read.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -101,7 +101,10 @@
       "implementation": "numbered_verify",
       "modes": [
         "verify"
-      ]
+      ],
+      "dependency_proofs": {
+        "0090": "legacy_storage_batch"
+      }
     },
     {
       "id": "0110",

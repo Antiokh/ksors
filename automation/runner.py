@@ -22,7 +22,7 @@ def revision(local):
     sha = subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip()
     require(HEX40.fullmatch(sha), "invalid_code_revision")
     if local:
-        require(not subprocess.check_output(["git","status","--porcelain","--untracked-files=no"], cwd=ROOT, text=True).strip(), "dirty_local_checkout")
+        require(not subprocess.check_output(["git","status","--porcelain","--untracked-files=normal"], cwd=ROOT, text=True).strip(), "dirty_local_checkout")
         # Read-only local runs are allowed only from the same reviewed code as main.
         import urllib.request
         with urllib.request.urlopen("https://api.github.com/repos/Antiokh/ksors/git/ref/heads/main", timeout=20) as res:

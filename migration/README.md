@@ -1,22 +1,27 @@
 # Ordered migration pipeline
 
-`pipeline.json` defines stable stage IDs, dependencies, and target entrypoints. It is currently a design registry, not an executable dispatch table; null entrypoints must never run. The private companion MIGRATION_INDEX.json maps historical scripts and evidence. HANDOFF.md and verified run journals remain authoritative for current progress.
+The checked-in `pipeline.json` is the ordered registry of permanent stage IDs, dependencies, proof types, concrete entrypoints and permitted modes. Unimplemented stages have a null entrypoint and cannot run. The private repository holds `MIGRATION_INDEX.json` (historical index), `migration/state.json` (SHA-bound completion proofs), requests, reports and journals. HANDOFF.md remains the semantic checkpoint.
 
-## Execution contract (to implement after the outstanding production job is reconciled)
+## Current activation
 
-- One numbered stage, one concrete checked-in Python entrypoint. Reusable API, storage, logging and verification code belongs in common/; the runner is orchestration only.
-- Resolve stage ID exclusively through a trusted, version-controlled allowlist. Never accept arbitrary paths, shell commands or imports from a request. Pin the code revision, request blob, input plan and preview hashes in the run record.
-- Stage modes: preview (default, read-only), apply (explicit approval of an exact preview), verify (read-only reconciliation). Do not auto-advance or replay an apply after interruption. Resume only after checking durable intents, verified results and live state.
-- Check dependencies against verified evidence; historical stages with exceptions require documented acceptance of the specific exceptions, not blanket success. External prerequisites must be independently confirmed. Do not run unimplemented stages.
-- Private evidence layout for new stage-aware tasks: migration/runs/<stage-id>/<task-id>/<run-id>/ (request, metadata, report, per-item intent/verified journals). Keep existing automation/requests, automation/results, automation/journals and ksors/ paths unchanged until compatible readers and migration tests exist. Never move or delete original evidence just to tidy the tree.
-- Every attempt records stage, mode, code SHA, input SHA, start/end, checks, item outcomes, before/after, errors and next safe action. Detailed private output; sanitized public progress counters only.
-- Local and Actions execution should call the same entrypoint with the same validation. Dry-run and regression tests must precede any production switch. No secrets or private data in public repo.
+Stage 0100 is already completed by the previous executor. Its numbered entrypoint supports only **verify**; historical storage preview/apply implementation is preserved byte-for-byte in `common/storage.py` (legacy import shim in `automation/storage_job.py`). Old public request pointers are rejected, including the previously completed apply. No production write mode is enabled by this release. Future stages must implement and test their own preview/apply/verify modes and proof validation before being registered; do not use a generic arbitrary command or replay the archived code. In particular 0110 is not yet implemented.
 
-## Transition
+## Request and evidence layout
 
-1. Reconcile active legacy storage apply (stage 0100).
-2. Port the existing storage implementation to the numbered entrypoint without changing its semantics; add stage-aware dispatch, dependency checks, detailed logging and tests. Keep old paths/requests readable.
-3. Verify a read-only stage-aware execution end to end; only then switch subsequent production jobs to the new contract.
-4. Port old scripts individually after checking dependencies, input paths and whether they contain private constants. Do not publish raw archival scripts wholesale. Keep historical scripts as evidence, not default runnable stages.
+1. Create a private `migration/requests/<stage>/<task-id>.json` with stage, mode, state_sha and stage-specific parameters. Pin the exact blob SHA of `migration/state.json`.
+2. Commit only a public pointer to `automation/request.json`:
+   ```json
+   {"id":"0100-verify-example","stage":"0100","mode":"verify","spec_sha":"<private request blob SHA>"}
+   ```
+3. Actions resolves the checked-in entrypoint, verifies request and dependency proof hashes, records an immutable run directory, executes the stage and writes its private report. Public stdout contains only phase and item counters.
+4. Inspect `migration/runs/<stage>/<task-id>/<run-id>-<attempt>/metadata.json`, request.json, report.json and per-item journals. A queued job or start metadata is not completion. Update HANDOFF only with observed evidence. No auto-advance.
 
-Future scripts must be added to the registry before use. A target entrypoint in the registry is a planned path, not a claim the file exists.
+For local read-only execution from a clean, current public main checkout, using the same environment variables and private request pointer:
+```sh
+python automation/runner.py --local --request automation/request.json
+```
+The runner checks the local Git revision against public main. It uses the same stage implementation and persists a separate timestamped private run. Keep credentials outside Git. Old evidence paths under automation/ and ksors/ remain intact; historical scripts are not default runnable stages.
+
+## Future writes and recovery
+
+Before enabling an apply stage, implement immutable exact-preview approval, stage/state dependency gates, durable per-item write intents and verification, a no-replay guard across attempts, detailed private results and tested rollback/reconciliation. Mode defaults to preview but must be allowed by the stage. Never auto-retry an uncertain write. Preserve originals and all historical evidence. Do not modify active runner code while a production job is outstanding.

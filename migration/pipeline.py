@@ -23,6 +23,8 @@ def load_manifest(path=None):
             require(entry == f"migration/steps/{sid}_{name}.py", "invalid_stage_entrypoint")
             modes = step.get("modes")
             require(isinstance(modes, list) and bool(modes) and set(modes) <= MODES, "invalid_stage_modes")
+            proofs = step.get("dependency_proofs", {})
+            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply") for v in proofs.values()), "invalid_dependency_proof_types")
         seen[sid] = step
     return seen
 
@@ -74,6 +76,7 @@ def check_dependencies(private, step, state):
         entry = state["stages"].get(sid, {})
         require(entry.get("status") == "verified", "dependency_not_verified")
         proof = entry.get("proof")
+        require(isinstance(proof, dict) and proof.get("kind") == step["dependency_proofs"][sid], "dependency_proof_kind_mismatch")
         verify_proof(private, proof)
         result.append({"stage":sid,"status":"verified","proof":proof})
     return result
