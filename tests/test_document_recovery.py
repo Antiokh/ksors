@@ -44,3 +44,8 @@ class DocumentRecoveryTests(unittest.TestCase):
         private.read.return_value=({"stage":"0120","status":"ok","results":[]},"a"*40)
         with self.assertRaises(MigrationError):
             check_dependencies(private,self.steps["0130"],{"schema_version":1,"stages":{"0120":{"status":"review_completed","proof":p}}})
+
+    def test_originals_preview_rejects_unpinned_request(self):
+        from types import SimpleNamespace
+        with self.assertRaises(MigrationError):
+            self.mod.run(SimpleNamespace(mode="preview"),{"originals":[]},{})

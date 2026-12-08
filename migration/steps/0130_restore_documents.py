@@ -51,6 +51,8 @@ def classify(matches, missing_links):
     return "already_present" if len(matches)==1 else "duplicate_asset_review"
 
 def run(ctx,spec,report):
+    if "originals" in spec:
+        return verify_originals(ctx,spec,report)
     require(ctx.mode=="preview" and set(spec)=={"stage","mode","state_sha","source_commit","sources","expected_known_documents","expected_wp_posts","expected_historical_document_records"},"invalid_document_spec")
     gh=Client(ctx.private.token,pace=0.04)
     src=load_sources(ctx,spec,gh)
@@ -163,3 +165,89 @@ class AssetLinks(HTMLParser):
             except ValueError:
                 continue
     handle_startendtag=handle_starttag
+
+
+def verify_originals(ctx,spec,report):
+    require(ctx.mode=="preview" and set(spec)=={"stage","mode","state_sha","source_commit","reconciliation","originals"} and HEX40.fullmatch(spec["source_commit"]),"invalid_originals_spec")
+    state=ctx.state["stages"]["0130"]
+    require(state["status"]=="awaiting_originals","unexpected_0130_state")
+    pin=spec["reconciliation"]
+    require(pin=={k:state["source_reconciliation"][k] for k in ("path","sha")},"reconciliation_pin_mismatch")
+    recon,_=ctx.private.read(pin["path"],pin["sha"])
+    require(recon["stage"]=="0130" and recon["status"]=="source_reconciled" and recon["directus_write"] is False and recon["counts"]=={"document_verified":5,"missing_exact_asset":7,"article_verified":12} and len(recon["rows"])==24,"invalid_source_reconciliation")
+    missing=[r for r in recon["rows"] if r["state"]=="missing_exact_asset"]
+    originals=spec["originals"]
+    require(len(originals)==len(missing)==7 and len({r["sha256"] for r in originals})==7,"original_count_mismatch")
+    gh=Client(ctx.private.token,pace=0.04)
+    api=ReadOnlyDirectus(ctx.url,ctx.token)
+    files=api.many("/files",FIELDS)
+    oldpin=state["live_preview"]
+    prior,_=ctx.private.read(oldpin["path"],oldpin["sha"])
+    require(prior["status"]=="ok" and prior["directus_write"] is False and len(prior["file_results"])==20 and prior["counts"]=={"already_present":12},"invalid_live_preview")
+    old={r["id"]:r for r in prior["file_results"]}
+    live_docs=api.many("/items/document",DOC_FIELDS)
+    live_types=api.many("/items/document_type",TYPE_FIELDS)
+    require(live_docs==prior["live_documents"] and live_types==prior["live_document_types"],"document_record_drift")
+    # Recheck every current document-format asset and any other file of an exact missing-original size.
+    sizes={r["bytes"] for r in missing}
+    candidates=[f for f in files if is_document(f) or int(f.get("filesize") or 0) in sizes]
+    require(set(old)<={f["id"] for f in candidates},"previous_document_missing")
+    hashes=collections.defaultdict(list)
+    report["live_file_checks"]=[]
+    for f in candidates:
+        uid=f["id"]
+        require(api.file(uid)==f,"live_metadata_drift")
+        status,mime,data=api.asset(uid)
+        require(status==200 and mime==f["type"] and len(data)==int(f["filesize"]),"document_asset_mismatch")
+        digest=sha(data)
+        if uid in old:
+            require(digest==old[uid]["sha256"] and raw_check(api.asset(uid,public=True),digest,len(data),mime,allow_private=True)==old[uid]["public_status"],"previous_document_drift")
+        hashes[digest].append(uid)
+        report["live_file_checks"].append({"id":uid,"sha256":digest,"bytes":len(data)})
+    pages=api.many("/items/page","id,status,title,alias,text")
+    sections=api.many("/items/page_content","id,status,title,codename,alias,page_id,text,button_link")
+    contexts=[]
+    for col,records in (("page",pages),("page_content",sections)):
+        for row in records:
+            body=" ".join(str(row.get(k) or "") for k in ("text","button_link"))
+            paths=Links(body).paths
+            button=row.get("button_link")
+            if button:
+                from migration.tools.export_wp_document_inventory import wp_path
+                path=wp_path(button)
+                if path:
+                    paths.add(path)
+            contexts.append({"collection":col,"id":row["id"],"status":row["status"],"title":row["title"],"alias":row.get("alias"),"page_id":row.get("page_id"),"legacy_document_paths":sorted(paths)})
+    report["reconciliation"]=pin
+    report["source_commit"]=spec["source_commit"]
+    report["live_file_records_scanned"]=len(files)
+    report["page_contexts_scanned"]=len(contexts)
+    report["results"]=results=[]
+    for n,row in enumerate(missing,1):
+        digest=row["sha256"]
+        source=next((r for r in originals if r["sha256"]==digest),None)
+        suffix=PurePosixPath(row["path"]).suffix.lower()
+        expected="migration/sources/0130/missing-originals/"+digest+suffix
+        require(source is not None and set(source)=={"path","sha","sha256","bytes"} and source["path"]==expected and HEX40.fullmatch(source["sha"]) and HEX64.fullmatch(digest) and source["bytes"]==row["bytes"],"invalid_original_pin")
+        raw=private_bytes(gh,spec["source_commit"],expected)
+        require(len(raw)==row["bytes"] and sha(raw)==digest and blob_sha(raw)==source["sha"],"original_binary_verification_failed")
+        explicit=[r for r in row["refs"] if r["kind"]=="explicit_link"]
+        current_links=[c for c in contexts if row["path"] in c["legacy_document_paths"]]
+        state="already_present_review" if hashes[digest] else "explicit_link_review" if explicit else "archive_only_review"
+        result={"source_path":row["path"],"sha256":digest,"bytes":len(raw),"git_blob":source["sha"],"private_path":expected,"original_verified":True,"historical_references":row["refs"],"current_legacy_page_links":current_links,"matching_live_ids":hashes[digest],"state":state}
+        if suffix==".pdf":
+            import pymupdf
+            with pymupdf.open(stream=raw,filetype="pdf") as doc:
+                result["pdf_info"]={"pages":len(doc),"encrypted":bool(doc.needs_pass or doc.is_encrypted),"repaired":bool(doc.is_repaired)}
+                if not doc.needs_pass:
+                    result["pdf_info"]["text_pages"]=sum(bool(p.get_text("text").strip()) for p in doc)
+        results.append(result)
+        ctx.private.write(ctx.root+"/journals/"+digest+"/review.json",result)
+        print(f"0130 original {n}/{len(missing)}: {state}",flush=True)
+    report["counts"]=dict(collections.Counter(r["state"] for r in results))
+    report["verified_original_bytes"]=sum(r["bytes"] for r in results)
+    report["file_records_deleted"]=0
+    report["articles_modified"]=0
+    report["documents_modified"]=0
+    report["scope_limitations"]=["Historical attachment parent alone does not establish a public link.","Serbian forms require editorial/current legal review before publication.","Two unclassified archive members outside public-context scope.","No production import or publication authorized."]
+    return True
