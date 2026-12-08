@@ -205,9 +205,15 @@
       "depends_on": [
         "0130"
       ],
-      "entrypoint": null,
+      "entrypoint": "migration/steps/0140_restore_missing_images.py",
       "target_entrypoint": "migration/steps/0140_restore_missing_images.py",
-      "implementation": "planned"
+      "implementation": "numbered_preview",
+      "modes": [
+        "preview"
+      ],
+      "dependency_proofs": {
+        "0130": "numbered_document_originals_review"
+      }
     },
     {
       "id": "0150",
