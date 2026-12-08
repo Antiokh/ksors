@@ -6,7 +6,11 @@ The checked-in `pipeline.json` is the ordered registry of permanent stage IDs, d
 
 Stage 0100 is already completed by the previous executor. Its numbered entrypoint supports only **verify**; historical storage preview/apply implementation is preserved byte-for-byte in `common/storage.py` (legacy import shim in `automation/storage_job.py`). Old public request pointers are rejected, including the previously completed apply. No production write mode is enabled by this release. Future stages must implement and test their own preview/apply/verify modes and proof validation before being registered; do not use a generic arbitrary command or replay the archived code. Stage 0110 supports **preview** only: review exact remaining prepared files, distinguish actual references from name/title collisions, verify backups/live bytes and image quality flags; no deletion or replacement.
 
-## Historical stages (0010–0090)\n\nThe exact original Python scripts are organized in private `migration/steps/<id>_<name>/`; historical artifacts in `migration/runs/<id>/<id>-historical/legacy-import-20261208/`. Original paths are retained as compatibility evidence. Private `migration/archive_manifest.json` pins the original Git object identities and aliases. The archive metadata is explicitly retrospective, not a new production run. Archived scripts are not executable through the current runner and require individual review/porting before any replay.\n\n## Request and evidence layout
+## Historical stages (0010–0090)
+
+The exact original Python scripts are organized in private `migration/steps/<id>_<name>/`; historical artifacts in `migration/runs/<id>/<id>-historical/legacy-import-20261208/`. Original paths are retained as compatibility evidence. Private `migration/archive_manifest.json` pins the original Git object identities and aliases. The archive metadata is explicitly retrospective, not a new production run. Archived scripts are not executable through the current runner and require individual review/porting before any replay.
+
+## Request and evidence layout
 
 1. Create a private `migration/requests/<stage>/<task-id>.json` with stage, mode, state_sha and stage-specific parameters. Pin the exact blob SHA of `migration/state.json`.
 2. Commit only a public pointer to `automation/request.json`:

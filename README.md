@@ -1,6 +1,6 @@
 # KSORS migration toolkit
 
-Python tools for backing up Directus content and planning recovery of the former WordPress site.
+Python tools for backing up Directus content and planning recovery of the former WordPress site. The live migration follows the [numbered pipeline](migration/README.md); the private companion repository contains organized historical scripts, reports and evidence. The legacy standalone utilities below are not the production execution path.
 
 The repository is public. Never commit API tokens, database exports, private media, or migration results. Store those locally under `data/`.
 
