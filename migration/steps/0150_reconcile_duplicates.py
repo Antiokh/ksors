@@ -36,6 +36,9 @@ def run(ctx,spec,report):
     if ctx.mode=="preview" and "batch_plan" in spec:
         from migration.common.batch_merge_preview import preview
         return preview(ctx,spec,report)
+    if ctx.mode=="apply" and spec.get("operation")=="merge_canonical_content_only":
+        from migration.common.batch_content_apply import apply
+        return apply(ctx,spec,report)
     if ctx.mode=="apply":
         from migration.common.document_rewire import rewire
         return rewire(ctx,spec,report)

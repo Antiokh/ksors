@@ -66,3 +66,19 @@ class DuplicateReviewTests(unittest.TestCase):
         self.assertTrue(reaches_target({"status":302,"location":"https://sunarodnici.rs/news/1"},"/news/1"))
         self.assertFalse(reaches_target({"status":200,"location":"/news/1"},"/news/1"))
         self.assertFalse(reaches_target({"status":302,"location":"https://other.example/news/1"},"/news/1"))
+
+    def test_batch_content_scope_and_relation_readback(self):
+        from migration.common.batch_content_apply import additions,verify_relations,verify_article,CAT,GAL
+        pair={"ids":[1,2],"category_ids_before":[1],"category_ids_after":[1,6],"gallery_candidates":[{"id":"file"}]}
+        before={CAT:[{"id":10,"article_id":1,"article_category_id":1,"sort":None}],GAL:[]}
+        plan=additions(pair,before)
+        after={CAT:before[CAT]+[dict(plan[CAT][0],id=11)],GAL:[dict(plan[GAL][0],id=12)]}
+        self.assertEqual(verify_relations(before,after,plan)[GAL][0]["id"],12)
+        with self.assertRaises(MigrationError):
+            verify_relations(before,{CAT:after[CAT][1:],GAL:after[GAL]},plan)
+        row={"id":1,"status":"published","alias":"1","legacy_urls":[],"text":"old","categories":[10],"gallery":[]}
+        patch={"legacy_urls":["/news/2"],"text":"new"}
+        actual=dict(row,**patch,categories=[10,11],gallery=[12],updated_at="new")
+        self.assertIn("legacy_urls",verify_article(row,actual,patch,after))
+        with self.assertRaises(MigrationError):
+            verify_article(row,dict(actual,status="archived"),patch,after)
