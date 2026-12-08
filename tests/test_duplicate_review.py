@@ -28,3 +28,12 @@ class DuplicateReviewTests(unittest.TestCase):
         private.read.return_value=({"stage":"0140","status":"ok"},"a"*40)
         with self.assertRaises(MigrationError):
             verify_proof(private,proof)
+
+    def test_supplement_ignores_css_and_preserves_inline_words(self):
+        from migration.common.duplicate_supplement import Content,text_diff
+        a=Content('<p>hel<b>lo</b> world</p><style>garbage</style><script>ignored</script><img src="/a.jpg">')
+        self.assertEqual(a.visible(),"hello world")
+        self.assertEqual(a.media,["/a.jpg"])
+        self.assertTrue(text_diff(a.visible(),"hello world")["same_visible_text"])
+        diff=text_diff("hello world","hello Serbia")
+        self.assertEqual(diff["changes"],[{"operation":"replace","left":"world","right":"Serbia"}])

@@ -45,3 +45,5 @@ Guarded 0140 apply is available only from trusted main Actions, never local. It 
 After an uncertain 0140 apply, run a fresh state-bound read-only reconciliation of exact guard, upload verification, patch intent and current article. Ignore only actual mutable audit fields updated_at/user_updated; report every changed field. Keep the one-shot guard, never repeat the upload or patch.
 
 0150 preview reviews three historical article duplicate candidates, one same-title pair with distinct WP IDs, two route collisions, live title/alias groups, and the known exact DOCX group with schema-driven reference inventory. No inferred merges or deletions; not a whole-storage hash audit.
+
+0150 supplement checks all five same-title groups from pinned initial preview, actual category/gallery junctions, visible-text changes excluding script/style/template and exact authenticated media hashes. No inferred visual equivalence and no write.
