@@ -1,4 +1,4 @@
-"""Phase 1: read-only connectivity test; reports are private."""
+"""Read-only Directus jobs; inputs and reports remain private."""
 import base64
 import datetime as dt
 import json
@@ -7,6 +7,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+import urllib.parse
 from pathlib import Path
 
 REPO = "Antiokh/ksors-data"
@@ -53,11 +54,101 @@ def check(report, label, func):
     except Exception:
         report["checks"][label] = "unexpected_error"
 
+COLLECTIONS = {
+    "article", "article_article_category", "article_category", "article_files",
+    "document", "document_type", "history", "location", "organization",
+    "page", "page_content", "partner", "person", "settings",
+}
+ALLOWED_PARAMS = {"fields", "filter", "sort", "limit", "offset", "page", "search", "meta"}
+SENSITIVE_FIELDS = {"token", "password", "password_hash", "secret", "tfa_secret", "access_token", "refresh_token", "email", "auth_data"}
+REPORT_LIMIT = 700000
+
+def validated_query(query):
+    if not isinstance(query, dict) or set(query) != {"path", "params"}:
+        raise CheckFailed("invalid_query")
+    path, params = query["path"], query["params"]
+    if not isinstance(path, str) or not isinstance(params, dict) or set(params) - ALLOWED_PARAMS:
+        raise CheckFailed("invalid_query")
+    segments = path.split("/")
+    if segments[0] != "":
+        raise CheckFailed("unsupported_path")
+    if len(segments) in (3, 4) and segments[1] == "items" and segments[2] in COLLECTIONS:
+        item = segments[3] if len(segments) == 4 else None
+    elif len(segments) in (2, 3) and segments[1] == "files":
+        item = segments[2] if len(segments) == 3 else None
+    else:
+        raise CheckFailed("unsupported_path")
+    if item is not None and not re.fullmatch(r"[0-9]+|[0-9a-fA-F-]{36}", item):
+        raise CheckFailed("invalid_item_id")
+    fields = params.get("fields")
+    if not isinstance(fields, str) or not fields or len(fields) > 2048:
+        raise CheckFailed("explicit_fields_required")
+    for field in fields.split(","):
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*", field):
+            raise CheckFailed("invalid_field")
+        if any(part.lower() in SENSITIVE_FIELDS for part in field.split(".")):
+            raise CheckFailed("sensitive_field")
+    args = dict(params)
+    if item is None:
+        args.setdefault("limit", 50)
+    if "limit" in args and (type(args["limit"]) is not int or not 1 <= args["limit"] <= 200):
+        raise CheckFailed("invalid_limit")
+    for key in ("offset", "page"):
+        if key in args and (type(args[key]) is not int or not (0 if key == "offset" else 1) <= args[key] <= 100000):
+            raise CheckFailed("invalid_pagination")
+    if "offset" in args and "page" in args:
+        raise CheckFailed("ambiguous_pagination")
+    if "filter" in args:
+        if not isinstance(args["filter"], dict):
+            raise CheckFailed("invalid_filter")
+        args["filter"] = json.dumps(args["filter"], ensure_ascii=False, separators=(",", ":"))
+    for key in ("sort", "search", "meta"):
+        if key in args and (not isinstance(args[key], str) or len(args[key]) > 1024):
+            raise CheckFailed("invalid_parameter")
+    encoded = urllib.parse.urlencode(args)
+    if len(encoded) > 12000:
+        raise CheckFailed("query_too_large")
+    return path + "?" + encoded
+
+def read_job(task, report, pat, token, url):
+    spec = request(GH + "/contents/automation/requests/" + task["id"] + ".json?ref=main", pat, github=True)
+    if spec.get("sha") != task["spec_sha"]:
+        raise CheckFailed("request_sha_mismatch")
+    try:
+        raw = base64.b64decode(spec.get("content", ""))
+        body = json.loads(raw)
+    except Exception:
+        raise CheckFailed("invalid_request_spec") from None
+    if not isinstance(body, dict) or set(body) != {"queries"}:
+        raise CheckFailed("invalid_request_spec")
+    queries = body["queries"]
+    if not isinstance(queries, list) or not 1 <= len(queries) <= 10:
+        raise CheckFailed("invalid_query_count")
+    # Validate every query before executing any.
+    paths = [validated_query(q) for q in queries]
+    report["spec_sha"] = task["spec_sha"]
+    results = []
+    for index, path in enumerate(paths):
+        result = request(url + path, token)
+        if not isinstance(result, dict) or "data" not in result:
+            raise CheckFailed("unexpected_query_response")
+        results.append({"index": index, "data": result["data"], "meta": result.get("meta")})
+        if len(json.dumps(results, ensure_ascii=False).encode()) > REPORT_LIMIT - 20000:
+            raise CheckFailed("result_too_large_split_request")
+    report["results"] = results
+    return True
+
 def main():
     if os.getenv("GITHUB_REPOSITORY") != "Antiokh/ksors" or os.getenv("GITHUB_REF") != "refs/heads/main":
         raise CheckFailed("untrusted_context")
     task = json.loads(Path("automation/request.json").read_text(encoding="utf-8"))
-    if set(task) != {"id", "task"} or task["task"] != "smoke" or not isinstance(task["id"], str) or not re.fullmatch(r"[a-z0-9-]{1,64}", task["id"]):
+    if not isinstance(task, dict) or not isinstance(task.get("id"), str) or not re.fullmatch(r"[a-z0-9-]{1,64}", task["id"]):
+        raise CheckFailed("unsupported_request")
+    if task.get("task") == "smoke" and set(task) == {"id", "task"}:
+        pass
+    elif task.get("task") == "read" and set(task) == {"id", "task", "spec_sha"} and isinstance(task["spec_sha"], str) and re.fullmatch(r"[0-9a-f]{40}", task["spec_sha"]):
+        pass
+    else:
         raise CheckFailed("unsupported_request")
     run = os.environ["GITHUB_RUN_ID"]
     attempt = os.environ["GITHUB_RUN_ATTEMPT"]
@@ -67,7 +158,7 @@ def main():
     token = os.getenv("DIRECTUS_TOKEN", "")
     url = os.getenv("DIRECTUS_URL", "").rstrip("/")
     report = {
-        "task_id": task["id"], "task": "smoke",
+        "task_id": task["id"], "task": task["task"],
         "run_id": run, "attempt": attempt,
         "time": dt.datetime.now(dt.timezone.utc).isoformat(),
         "directus_write": False, "checks": {}
@@ -90,19 +181,28 @@ def main():
         if report["checks"]["directus_auth"] == "ok":
             check(report, "article_read", lambda: isinstance(request(
                 url + "/items/article?fields=id&limit=1", token).get("data"), list))
-    report["status"] = "ok" if all(report["checks"].get(k) == "ok" for k in (
-        "private_repo", "private_read", "directus_auth", "article_read")) else "failed"
+    required = ["private_repo", "private_read", "directus_auth", "article_read"]
+    if task["task"] == "read":
+        required.append("read")
+        if all(report["checks"].get(k) == "ok" for k in required[:-1]):
+            check(report, "read", lambda: read_job(task, report, pat, token, url))
+    report["status"] = "ok" if all(report["checks"].get(k) == "ok" for k in required) else "failed"
     path = "automation/results/" + task["id"] + "-" + run + "-" + attempt + ".json"
     raw = (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode()
+    if len(raw) > REPORT_LIMIT:
+        report.pop("results", None)
+        report["checks"]["read"] = "result_too_large_split_request"
+        report["status"] = "failed"
+        raw = (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode()
     result = request(GH + "/contents/" + path, pat, github=True, body={
-        "message": "Record migration connectivity test",
+        "message": "Record migration job result",
         "content": base64.b64encode(raw).decode(), "branch": "main"})
     sha = result.get("content", {}).get("sha")
     actual = request(GH + "/contents/" + path + "?ref=main", pat, github=True)
     if not sha or actual.get("sha") != sha or base64.b64decode(actual.get("content", "")) != raw:
         raise CheckFailed("private_report_verification_failed")
     print("Private report written and verified.")
-    print("Connectivity smoke test: " + report["status"])
+    print("Migration job: " + report["status"])
     return 0 if report["status"] == "ok" else 1
 
 if __name__ == "__main__":
