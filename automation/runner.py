@@ -40,8 +40,8 @@ def main():
     stages = load_manifest()
     pointer = json.loads((args.request or ROOT / "automation/request.json").read_text(encoding="utf-8"))
     step, mode = resolve(pointer, stages)
-    # Only the guarded single-image stage may apply, on trusted main Actions; never locally.
-    require(mode in ("preview","verify") or (mode=="apply" and step["id"]=="0140" and not args.local), "apply_not_enabled")
+    # Only reviewed guarded write stages may apply on trusted main Actions; never locally.
+    require(mode in ("preview","verify") or (mode=="apply" and step["id"] in ("0140","0150") and not args.local), "apply_not_enabled")
     code_sha = revision(args.local)
     stage_id, task_id = step["id"], pointer["id"]
     run_id = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S%f") if args.local else os.getenv("GITHUB_RUN_ID","")

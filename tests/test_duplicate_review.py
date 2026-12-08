@@ -4,13 +4,14 @@ from migration.pipeline import load_manifest,load_stage,resolve,verify_proof
 from migration.common.runtime import MigrationError
 
 class DuplicateReviewTests(unittest.TestCase):
-    def test_preview_only(self):
+    def test_registered_modes(self):
         steps=load_manifest()
         mod=load_stage(steps["0150"])
         p={"id":"0150-test","stage":"0150","mode":"preview","spec_sha":"a"*40}
         self.assertEqual(resolve(p,steps)[1],"preview")
+        self.assertEqual(resolve(dict(p,mode="apply"),steps)[1],"apply")
         with self.assertRaises(MigrationError):
-            resolve(dict(p,mode="apply"),steps)
+            resolve({"id":"0130-test","stage":"0130","mode":"apply","spec_sha":"a"*40},steps)
     def test_pair_title_not_proof(self):
         mod=load_stage(load_manifest()["0150"])
         a={"id":1,"title":"Same","text":"<p>First</p>"}
@@ -37,3 +38,21 @@ class DuplicateReviewTests(unittest.TestCase):
         self.assertTrue(text_diff(a.visible(),"hello world")["same_visible_text"])
         diff=text_diff("hello world","hello Serbia")
         self.assertEqual(diff["changes"],[{"operation":"replace","left":"world","right":"Serbia"}])
+
+    def test_document_rewire_exact_scope(self):
+        from migration.common.document_rewire import expected_documents
+        a={"id":2,"file":"keep","title":"Two"}
+        b={"id":4,"file":"old","title":"Four"}
+        c={"id":7,"file":"other","title":"Seven"}
+        op={"document_id":4,"keep_document_ids":[2,4],"canonical_file":"keep","previous_file":"old","before":b,"after":dict(b,file="keep")}
+        self.assertEqual(expected_documents([a,b,c],op),[a,dict(b,file="keep"),c])
+        with self.assertRaises(MigrationError):
+            expected_documents([a,dict(b,title="changed"),c],op)
+        with self.assertRaises(MigrationError):
+            expected_documents([a,b,c],dict(op,after=dict(b,file="keep",title="changed")))
+
+    def test_document_rewire_rejects_unapproved_spec(self):
+        from types import SimpleNamespace
+        from migration.common.document_rewire import rewire
+        with self.assertRaises(MigrationError):
+            rewire(SimpleNamespace(mode="apply"),{}, {})

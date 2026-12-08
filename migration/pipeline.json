@@ -224,9 +224,10 @@
       ],
       "entrypoint": "migration/steps/0150_reconcile_duplicates.py",
       "target_entrypoint": "migration/steps/0150_reconcile_duplicates.py",
-      "implementation": "numbered_preview",
+      "implementation": "numbered_guarded_apply",
       "modes": [
-        "preview"
+        "preview",
+        "apply"
       ],
       "dependency_proofs": {
         "0140": "numbered_image_recovery_reconciliation"

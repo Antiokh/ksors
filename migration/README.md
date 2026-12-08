@@ -47,3 +47,5 @@ After an uncertain 0140 apply, run a fresh state-bound read-only reconciliation 
 0150 preview reviews three historical article duplicate candidates, one same-title pair with distinct WP IDs, two route collisions, live title/alias groups, and the known exact DOCX group with schema-driven reference inventory. No inferred merges or deletions; not a whole-storage hash audit.
 
 0150 supplement checks all five same-title groups from pinned initial preview, actual category/gallery junctions, visible-text changes excluding script/style/template and exact authenticated media hashes. No inferred visual equivalence and no write.
+
+0150 duplicate merge policy: preserve canonical identity, inherit duplicate's legacy URLs and redirects; choose intentional editorial revisions rather than longest body. Verify route ownership and preservation before retiring duplicates. Guarded 0150 apply currently supports only exact approved document file rewire, with full document snapshot, three exact public/authenticated asset checks and before/after relation inventory, no retries or deletion.

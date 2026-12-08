@@ -1,6 +1,6 @@
 {
-  "id": "0150-supplement-20261208",
+  "id": "0150-rewire-document-20261208",
   "stage": "0150",
-  "mode": "preview",
-  "spec_sha": "846e5553991f4bc2791d3af4fd18fccdc5c9b81b"
+  "mode": "apply",
+  "spec_sha": "4996ea9c5d434704bc52e1ae8ca5120a73909c6e"
 }
