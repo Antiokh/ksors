@@ -6,7 +6,7 @@ from migration.common.runtime import require, MigrationError, HEX40
 from migration.common.storage import Directus, Client, FIELDS, UUID, HEX64, private_bytes, blob_sha, sha
 
 OPERATION="upload_one_webp_and_replace_one_img_src"
-AUDIT_FIELDS={"date_updated","user_updated"}
+AUDIT_FIELDS={"date_updated","updated_at","user_updated"}
 
 def stable_fields(article):
     return {k:v for k,v in article.items() if k not in AUDIT_FIELDS and k!="text"}

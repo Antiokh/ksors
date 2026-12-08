@@ -1,6 +1,6 @@
 {
-  "id": "0140-apply-recovered-20261208",
+  "id": "0140-reconcile-apply-20261208",
   "stage": "0140",
-  "mode": "apply",
-  "spec_sha": "522ad94219f582ac3ac07bab5d505a12f03ef371"
+  "mode": "preview",
+  "spec_sha": "fc9481e54b332f33970c5eb343672653b6de39ce"
 }

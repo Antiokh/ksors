@@ -90,3 +90,22 @@ class ImageRecoveryTests(unittest.TestCase):
         with self.assertRaises(MigrationError):
             single_request(fn,"upload")
         fn.assert_called_once()
+
+    def test_reconcile_audit_field_only(self):
+        from migration.common.reconcile_image_apply import compare_article
+        from migration.common.storage import sha
+        from migration.common.recovered_image_apply import stable_fields
+        before={"id":1,"text":'<img src="/old.jpg">',"updated_at":"old","title":"Title","user_updated":"u1"}
+        after=dict(before,text='<img src="/new.webp">',updated_at="new",user_updated="u2")
+        patch={"old_url":"/old.jpg","new_url":"/new.webp","expected_text":after["text"],"before_body_sha256":sha(before["text"].encode()),"after_body_sha256":sha(after["text"].encode())}
+        result=compare_article(before,after,patch)
+        self.assertTrue(result["text_matches_intent"])
+        self.assertEqual(result["unexpected_fields"],[])
+        self.assertEqual(result["changed_fields"],["text","updated_at","user_updated"])
+        self.assertEqual(stable_fields(before),stable_fields(after))
+        drift=compare_article(before,dict(after,title="Changed"),patch)
+        self.assertEqual(drift["unexpected_fields"],["title"])
+        self.assertFalse(compare_article(before,before,patch)["text_matches_intent"])
+        missing=dict(after)
+        del missing["updated_at"]
+        self.assertFalse(compare_article(before,missing,patch)["keys_equal"])
