@@ -1,5 +1,5 @@
 {
-  "id": "storage-html-review-20261208",
-  "task": "read",
-  "spec_sha": "366d8e138510bf4126eaebd0b8689abafdb81350"
+  "id": "storage-preview-20261208",
+  "task": "storage_preview",
+  "spec_sha": "d5e2f662ac234cb580ae2931abf3b0fff54acdb6"
 }

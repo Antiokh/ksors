@@ -146,7 +146,7 @@ def main():
         raise CheckFailed("unsupported_request")
     if task.get("task") == "smoke" and set(task) == {"id", "task"}:
         pass
-    elif task.get("task") == "read" and set(task) == {"id", "task", "spec_sha"} and isinstance(task["spec_sha"], str) and re.fullmatch(r"[0-9a-f]{40}", task["spec_sha"]):
+    elif task.get("task") in ("read", "storage_preview", "storage_apply") and set(task) == {"id", "task", "spec_sha"} and isinstance(task["spec_sha"], str) and re.fullmatch(r"[0-9a-f]{40}", task["spec_sha"]):
         pass
     else:
         raise CheckFailed("unsupported_request")
@@ -186,6 +186,16 @@ def main():
         required.append("read")
         if all(report["checks"].get(k) == "ok" for k in required[:-1]):
             check(report, "read", lambda: read_job(task, report, pat, token, url))
+    if task["task"] in ("storage_preview", "storage_apply"):
+        required.append("storage")
+        if all(report["checks"].get(k) == "ok" for k in required[:-1]):
+            def run_storage():
+                from storage_job import job, StorageError
+                try:
+                    return job(task, report, pat, token, url, request)
+                except StorageError as exc:
+                    raise CheckFailed(str(exc)) from None
+            check(report, "storage", run_storage)
     report["status"] = "ok" if all(report["checks"].get(k) == "ok" for k in required) else "failed"
     path = "automation/results/" + task["id"] + "-" + run + "-" + attempt + ".json"
     raw = (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode()
