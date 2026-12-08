@@ -1,0 +1,72 @@
+"""0160: read-only inventory of editorial gaps, protected records and historic discrepancies."""
+import collections
+import html
+from migration.common.runtime import require
+from migration.common.storage import Directus, sha
+from migration.common.duplicate_supplement import Content
+from migration.pipeline import verify_proof
+
+def visible(value):
+    return Content(value or "").visible().strip()
+
+def blank(value):
+    return not visible(value).replace("\u200b","").replace("\ufeff","").strip()
+
+def classify(row,historical,category_ids,consolidated):
+    text=row.get("text") or ""
+    body=visible(text)
+    old_flags=historical["flags"]
+    issues=[]
+    if blank(row.get("leader_text")): issues.append("lead_blank")
+    if blank(row.get("announce_text")): issues.append("announce_blank")
+    if not category_ids: issues.append("categories_missing")
+    if not row.get("image"): issues.append("cover_missing")
+    if not body: issues.append("visible_body_empty")
+    if row.get("status")=="draft": issues.append("draft_review")
+    if "body_diff" in old_flags: issues.append("historical_body_diff_review")
+    if "title_diff" in old_flags: issues.append("historical_title_diff_review")
+    if "date_diff" in old_flags: issues.append("historical_date_diff_review")
+    if consolidated: issues.append("merged_content_preserve")
+    return {"id":row["id"],"wp_id":historical["wp_id"],"status":row["status"],"title":row.get("title"),"alias":row.get("alias"),"date":row.get("date"),"updated_at":row.get("updated_at"),"category_ids":category_ids,"body_sha256":sha(text.encode()),"body_visible_chars":len(body),"leader_sha256":sha((row.get("leader_text") or "").encode()),"announce_sha256":sha((row.get("announce_text") or "").encode()),"baseline_body_sha256":historical.get("baseline_body_sha256"),"source_body_sha256":historical.get("source_body_sha256"),"historical_flags":old_flags,"issues":issues}
+
+def run(ctx,spec,report):
+    require(ctx.mode=="preview" and set(spec)=={"stage","mode","state_sha","mapping","content_proof"},"invalid_editorial_spec")
+    require(ctx.state["stages"]["0160"]["status"]=="preview_pending" and spec["content_proof"]==ctx.state["stages"]["0150"]["proof"],"editorial_dependency_binding")
+    proof=verify_proof(ctx.private,spec["content_proof"])
+    mapping,_=ctx.private.read(spec["mapping"]["path"],spec["mapping"]["sha"])
+    require(len(mapping["mapping"])==487 and len(mapping["protected_ids"])==18,"mapping_scope_mismatch")
+    mapped={x["article_id"]:x for x in mapping["mapping"]}
+    protected=set(mapping["protected_ids"])
+    excluded=set(proof["remaining_duplicate_ids"])
+    consolidated={x["ids"][0] for x in proof["results"]}
+    require(len(mapped)==487 and len(excluded)==len(consolidated)==5 and not (protected&set(mapped) or excluded&protected or excluded&consolidated),"invalid_editorial_scope")
+    api=Directus(ctx.url,ctx.token)
+    rows=api.many("/items/article","id,status,title,alias,date,updated_at,text,leader_text,announce_text,image,hidden")
+    byid={r["id"]:r for r in rows}
+    require(len(rows)==len(byid) and set(byid)==set(mapped)|protected|excluded,"live_article_scope_drift")
+    cats=api.many("/items/article_article_category","id,article_id,article_category_id,sort")
+    category_ids={r["id"] for r in api.many("/items/article_category","id")}
+    require(all(r["article_id"] in byid and r["article_category_id"] in category_ids for r in cats),"orphaned_category_relation")
+    rels=collections.defaultdict(set)
+    for r in cats:
+        rels[r["article_id"]].add(r["article_category_id"])
+    for r in proof["results"]:
+        current=byid[r["ids"][0]]
+        expected=r["canonical_after"]
+        require(all(current[k]==expected[k] for k in current),"merged_record_drift")
+    inventory=[]
+    for aid in sorted(set(mapped)-excluded):
+        inventory.append(classify(byid[aid],mapped[aid],sorted(rels[aid]),aid in consolidated))
+    counts=collections.Counter(x for row in inventory for x in row["issues"])
+    historical_drafts={aid for aid,x in mapped.items() if x["status"]=="draft"}-excluded
+    current_drafts={r["id"] for r in inventory if r["status"]=="draft"}
+    all_issues={}
+    for issue in sorted(counts):
+        all_issues[issue]=[r["id"] for r in inventory if issue in r["issues"]]
+    for n in range(0,len(inventory),50):
+        ctx.private.write(ctx.root+"/journals/editorial-"+str(n//50+1).zfill(2)+".json",{"rows":inventory[n:n+50]})
+    protected_rows=[{k:byid[aid][k] for k in ("id","status","alias","title","updated_at")} for aid in sorted(protected)]
+    excluded_rows=[{k:byid[aid][k] for k in ("id","status","alias","title","updated_at")} for aid in sorted(excluded)]
+    report.update(article_count=len(rows),editorial_scope_count=len(inventory),protected_ids=sorted(protected),deferred_duplicate_ids=sorted(excluded),consolidated_ids=sorted(consolidated),counts=dict(counts),issue_ids=all_issues,status_counts=dict(collections.Counter(r["status"] for r in inventory)),historical_draft_ids=sorted(historical_drafts),current_draft_ids=sorted(current_drafts),draft_status_changed_ids=sorted(historical_drafts^current_drafts),protected_records=protected_rows,deferred_duplicate_records=excluded_rows,journal_count=(len(inventory)+49)//50,articles_modified=0,file_records_deleted=0,documents_modified=0,ready_ids=[],scope_limitations=["Historical body/title/date differences are review flags, not a fresh text comparison against original WordPress content. Source text has not been restored or compared in this inventory.","No generated leads, publication, category assignment, or overwriting current editor text. Protected records and deferred duplicates excluded; merged canonicals marked preserve.","Preview does not verify redirects or close deferred retirement."])
+    print("0160 editorial scope inventoried: "+str(len(inventory))+" records",flush=True)
+    return True

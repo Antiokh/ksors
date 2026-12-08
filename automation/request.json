@@ -1,6 +1,6 @@
 {
-  "id": "0150-batch-content-apply-20261208",
-  "stage": "0150",
-  "mode": "apply",
-  "spec_sha": "ded61efbcac0854d64683e6bd4c5cf9c94eac43f"
+  "id": "0160-editorial-preview-20261208",
+  "stage": "0160",
+  "mode": "preview",
+  "spec_sha": "c8361173ffce56046f41ef4a31f9b6ede31d59ae"
 }

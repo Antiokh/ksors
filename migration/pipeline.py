@@ -28,7 +28,7 @@ def load_manifest(path=None):
             for required in tools.values():
                 require(isinstance(required, list) and all(isinstance(x, str) and x in ("ffprobe", "ffmpeg") for x in required) and len(set(required)) == len(required), "invalid_stage_tools")
             proofs = step.get("dependency_proofs", {})
-            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply","numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review","numbered_image_recovery_reconciliation") for v in proofs.values()), "invalid_dependency_proof_types")
+            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply","numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review","numbered_image_recovery_reconciliation","numbered_canonical_content_consolidation") for v in proofs.values()), "invalid_dependency_proof_types")
         seen[sid] = step
     return seen
 
@@ -73,6 +73,8 @@ def verify_proof(private, proof):
         require(re.fullmatch(r"migration/runs/0130/0130-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 7, "unexpected_document_originals_proof")
     elif kind == "numbered_image_recovery_reconciliation":
         require(re.fullmatch(r"migration/runs/0140/0140-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 1, "unexpected_image_recovery_proof")
+    elif kind == "numbered_canonical_content_consolidation":
+        require(re.fullmatch(r"migration/runs/0150/0150-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 5, "unexpected_content_consolidation_proof")
     else:
         raise MigrationError("unsupported_proof_kind")
     data, digest = private.read(path, proof["sha"])
@@ -101,6 +103,9 @@ def verify_proof(private, proof):
         row=rows[0]
         diff=row.get("diff",{})
         require(row.get("state")=="verified" and row.get("public_verified") is True and row.get("other_fields_unchanged") is True and diff.get("text_matches_intent") is True and diff.get("unexpected_fields")==[] and diff.get("keys_equal") is True and diff.get("current_new_url_count")==1 and diff.get("current_old_url_count")==0 and row.get("bytes_after")==42050 and row.get("bytes_before_original")==130016, "dependency_image_reference_unverified")
+    elif kind == "numbered_canonical_content_consolidation":
+        rows=data.get("results",[])
+        require(data.get("stage")=="0150" and data.get("mode")=="apply" and data.get("status")=="ok" and data.get("directus_write") is True and data.get("checks")=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"} and data.get("counts")=={"canonical_content_verified":n} and data.get("articles_modified")==n and len(rows)==n and all(r.get("state")=="canonical_content_verified" and r.get("duplicate_unchanged") is True for r in rows) and len({r["ids"][0] for r in rows})==n and data.get("remaining_duplicate_ids")==[r["ids"][1] for r in rows] and data.get("duplicates_retired")==data.get("articles_deleted")==data.get("file_records_deleted")==data.get("files_uploaded")==data.get("documents_modified")==0 and data.get("category_relations_added")==3 and data.get("gallery_relations_added")==14 and data.get("assets_verified")==73 and data.get("redirect_count")==12, "dependency_content_consolidation_incomplete")
     return data
 
 def check_dependencies(private, step, state):
@@ -110,6 +115,8 @@ def check_dependencies(private, step, state):
         entry = state["stages"].get(sid, {})
         kind = step["dependency_proofs"][sid]
         expected_status = "review_completed" if kind in ("numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review") else "verified"
+        if kind == "numbered_canonical_content_consolidation":
+            expected_status = "content_consolidation_verified_retirement_deferred"
         require(entry.get("status") == expected_status, "dependency_not_verified")
         proof = entry.get("proof")
         require(isinstance(proof, dict) and proof.get("kind") == step["dependency_proofs"][sid], "dependency_proof_kind_mismatch")

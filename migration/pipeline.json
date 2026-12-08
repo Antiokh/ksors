@@ -261,9 +261,18 @@
       "depends_on": [
         "0150"
       ],
-      "entrypoint": null,
+      "entrypoint": "migration/steps/0160_editorial_review.py",
       "target_entrypoint": "migration/steps/0160_editorial_review.py",
-      "implementation": "planned"
+      "implementation": "numbered_preview",
+      "modes": [
+        "preview"
+      ],
+      "tools_by_mode": {
+        "preview": []
+      },
+      "dependency_proofs": {
+        "0150": "numbered_canonical_content_consolidation"
+      }
     },
     {
       "id": "0170",
