@@ -1,5 +1,6 @@
 {
-  "id": "storage-apply-25-20261208",
-  "task": "storage_apply",
-  "spec_sha": "fe8cf9b72b3033c2e55e49f54252a4615750cc83"
+  "id": "0100-verify-20261208",
+  "stage": "0100",
+  "mode": "verify",
+  "spec_sha": "4ff945bf68a30ee98aaf1c9ffd8e304d00919a36"
 }

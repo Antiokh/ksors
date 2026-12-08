@@ -1,0 +1,79 @@
+"""Resolve only checked-in numbered stages and pinned dependency evidence."""
+import importlib.util
+import json
+import re
+from pathlib import Path
+from migration.common.runtime import HEX40, MigrationError, require, safe_path
+
+ROOT = Path(__file__).resolve().parent.parent
+MODES = {"preview", "apply", "verify"}
+
+def load_manifest(path=None):
+    manifest = json.loads((path or ROOT / "migration/pipeline.json").read_text(encoding="utf-8"))
+    require(manifest.get("schema_version") == 1 and isinstance(manifest.get("steps"), list), "invalid_manifest")
+    seen = {}
+    for step in manifest["steps"]:
+        sid, name = step.get("id"), step.get("name")
+        require(isinstance(sid, str) and re.fullmatch(r"[0-9]{4}", sid) and sid not in seen and (not seen or sid > next(reversed(seen))), "invalid_stage_order")
+        require(isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_]*", name), "invalid_stage_name")
+        deps = step.get("depends_on")
+        require(isinstance(deps, list) and len(set(deps)) == len(deps) and all(x in seen for x in deps), "invalid_stage_dependencies")
+        entry = step.get("entrypoint")
+        if entry is not None:
+            require(entry == f"migration/steps/{sid}_{name}.py", "invalid_stage_entrypoint")
+            modes = step.get("modes")
+            require(isinstance(modes, list) and bool(modes) and set(modes) <= MODES, "invalid_stage_modes")
+        seen[sid] = step
+    return seen
+
+def resolve(pointer, stages):
+    require(isinstance(pointer, dict) and set(pointer) in ({"id","stage","spec_sha"},{"id","stage","mode","spec_sha"}), "invalid_stage_pointer")
+    sid, task, sha = pointer["stage"], pointer["id"], pointer["spec_sha"]
+    mode = pointer.get("mode", "preview")
+    require(isinstance(sid, str) and sid in stages, "unknown_stage")
+    require(isinstance(task, str) and re.fullmatch(sid + r"-[a-z0-9-]{1,59}", task), "invalid_task_id")
+    require(isinstance(sha, str) and HEX40.fullmatch(sha), "invalid_request_sha")
+    step = stages[sid]
+    require(step.get("entrypoint") is not None, "stage_not_implemented")
+    require(isinstance(mode, str) and mode in step["modes"], "stage_mode_not_enabled")
+    return step, mode
+
+def load_stage(step):
+    path = ROOT / step["entrypoint"]
+    require(path.is_file() and not path.is_symlink() and path.resolve().parent == ROOT / "migration/steps", "stage_file_missing_or_unsafe")
+    spec = importlib.util.spec_from_file_location("ksors_stage_" + step["id"], path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    require(callable(getattr(module, "run", None)), "stage_entrypoint_missing")
+    return module
+
+def verify_proof(private, proof):
+    require(isinstance(proof, dict) and set(proof) == {"path","sha","kind","expected_count"}, "invalid_dependency_proof")
+    path, kind, n = safe_path(proof["path"]), proof["kind"], proof["expected_count"]
+    require(type(n) is int and n > 0, "invalid_expected_count")
+    if kind == "legacy_storage_batch":
+        require(re.fullmatch(r"ksors/storage-cleanup/replace-batch-[0-9]+T[0-9]+Z\.json", path) and n == 75, "unexpected_batch_proof")
+    elif kind == "legacy_storage_apply":
+        require(re.fullmatch(r"automation/results/storage-apply-[a-z0-9-]+-[0-9]+-[0-9]+\.json", path) and n == 25, "unexpected_apply_proof")
+    else:
+        raise MigrationError("unsupported_proof_kind")
+    data, digest = private.read(path, proof["sha"])
+    require(isinstance(data, dict), "invalid_proof_report")
+    if kind == "legacy_storage_batch":
+        counts = data.get("counts", {})
+        require(data.get("apply") is True and counts == {"verified":74,"already_verified":1} and len(data.get("files", [])) == n and data.get("file_records_deleted") == 0 and data.get("articles_modified") == 0, "dependency_not_verified")
+    else:
+        rows = data.get("results", [])
+        require(data.get("task") == "storage_apply" and data.get("status") == "ok" and data.get("directus_write") is True and data.get("counts") == {"verified":n} and len(rows) == n and all(r.get("state") == "verified" for r in rows) and len({r.get("id") for r in rows}) == n and all(v == "ok" for v in data.get("checks", {}).values()) and data.get("checks", {}).get("storage") == "ok", "dependency_not_verified")
+    return data
+
+def check_dependencies(private, step, state):
+    require(isinstance(state, dict) and state.get("schema_version") == 1 and isinstance(state.get("stages"), dict), "invalid_state")
+    result = []
+    for sid in step["depends_on"]:
+        entry = state["stages"].get(sid, {})
+        require(entry.get("status") == "verified", "dependency_not_verified")
+        proof = entry.get("proof")
+        verify_proof(private, proof)
+        result.append({"stage":sid,"status":"verified","proof":proof})
+    return result

@@ -50,5 +50,61 @@ class StorageGuards(unittest.TestCase):
         self.assertEqual(blob_sha(b""), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391")
 
 
+class NumberedPipelineGuards(unittest.TestCase):
+    def setUp(self):
+        from migration.pipeline import load_manifest
+        self.stages = load_manifest()
+        self.pointer = {"id":"0100-verify-test","stage":"0100","mode":"verify","spec_sha":"a"*40}
+
+    def test_resolve_concrete_stage(self):
+        from migration.pipeline import resolve, load_stage
+        step, mode = resolve(self.pointer, self.stages)
+        self.assertEqual(mode, "verify")
+        self.assertTrue(callable(load_stage(step).run))
+
+    def test_old_apply_pointer_rejected(self):
+        from migration.pipeline import resolve
+        from migration.common.runtime import MigrationError
+        with self.assertRaises(MigrationError):
+            resolve({"id":"old","task":"storage_apply","spec_sha":"a"*40}, self.stages)
+
+    def test_completed_stage_apply_and_unimplemented_stage_rejected(self):
+        from migration.pipeline import resolve
+        from migration.common.runtime import MigrationError
+        for p in (dict(self.pointer, mode="apply"), dict(self.pointer, stage="0110", id="0110-test"), dict(self.pointer, id="../escape"), dict(self.pointer, spec_sha="bad")):
+            with self.assertRaises(MigrationError):
+                resolve(p, self.stages)
+
+    def test_dependency_report_verified_not_just_status(self):
+        from migration.pipeline import check_dependencies
+        from migration.common.runtime import MigrationError
+        from unittest.mock import Mock
+        private = Mock()
+        proof = {"path":"ksors/storage-cleanup/replace-batch-20261208T125045161330Z.json","sha":"a"*40,"kind":"legacy_storage_batch","expected_count":75}
+        state = {"schema_version":1,"stages":{"0090":{"status":"verified","proof":proof}}}
+        private.read.return_value = ({"apply":True,"counts":{"verified":74,"already_verified":1},"files":[{}]*75,"articles_modified":0,"file_records_deleted":0},"a"*40)
+        self.assertEqual(check_dependencies(private,self.stages["0100"],state)[0]["status"],"verified")
+        private.read.assert_called_once_with(proof["path"],proof["sha"])
+        private.read.return_value = ({"apply":False}, "a"*40)
+        with self.assertRaises(MigrationError):
+            check_dependencies(private,self.stages["0100"],state)
+
+    def test_private_path_and_readonly_guard(self):
+        from migration.common.runtime import safe_path, MigrationError
+        from migration.pipeline import load_stage
+        for bad in ("../x","/x","a//b","a?ref=other"):
+            with self.assertRaises(MigrationError):
+                safe_path(bad)
+        mod = load_stage(self.stages["0100"])
+        api = mod.ReadOnlyDirectus("https://sunarodnici.rs/data","dummy")
+        with self.assertRaises(StorageError):
+            api.replace("x","x",b"x",{})
+
+    def test_legacy_import_uses_same_storage_implementation(self):
+        from migration.common import storage
+        from automation import storage_job
+        self.assertIs(storage_job.job,storage.job)
+
+
 if __name__ == "__main__":
     unittest.main()

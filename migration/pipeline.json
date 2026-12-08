@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "activation": "design_only_until_inflight_job_reconciled",
+  "activation": "numbered_read_only",
   "steps": [
     {
       "id": "0010",
@@ -96,13 +96,11 @@
       "depends_on": [
         "0090"
       ],
-      "entrypoint": null,
+      "entrypoint": "migration/steps/0100_optimize_html_images.py",
       "target_entrypoint": "migration/steps/0100_optimize_html_images.py",
-      "implementation": "legacy_automation",
-      "current_handler": "automation/storage_job.py",
-      "current_tasks": [
-        "storage_preview",
-        "storage_apply"
+      "implementation": "numbered_verify",
+      "modes": [
+        "verify"
       ]
     },
     {
