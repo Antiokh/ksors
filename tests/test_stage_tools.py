@@ -12,9 +12,9 @@ class StageToolTests(unittest.TestCase):
     def test_stage_tool_selection(self):
         stages=load_manifest()
         self.assertEqual(required_tools(self.pointer("0120","preview"),stages),["ffprobe"])
-        for sid,mode in [("0100","verify"),("0110","preview"),("0130","preview"),("0140","preview"),("0140","apply"),("0150","preview"),("0150","apply"),("0160","preview")]:
+        for sid,mode in [("0100","verify"),("0110","preview"),("0130","preview"),("0140","preview"),("0140","apply"),("0150","preview"),("0150","apply"),("0160","preview"),("0160","apply")]:
             self.assertEqual(required_tools(self.pointer(sid,mode),stages),[])
-        for sid,mode in [("9999","preview"),("0160","apply"),("0120","apply")]:
+        for sid,mode in [("9999","preview"),("0120","apply")]:
             with self.assertRaises(MigrationError):
                 required_tools(self.pointer(sid,mode),stages)
 

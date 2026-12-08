@@ -263,12 +263,14 @@
       ],
       "entrypoint": "migration/steps/0160_editorial_review.py",
       "target_entrypoint": "migration/steps/0160_editorial_review.py",
-      "implementation": "numbered_preview",
+      "implementation": "numbered_guarded_editorial_apply",
       "modes": [
-        "preview"
+        "preview",
+        "apply"
       ],
       "tools_by_mode": {
-        "preview": []
+        "preview": [],
+        "apply": []
       },
       "dependency_proofs": {
         "0150": "numbered_canonical_content_consolidation"

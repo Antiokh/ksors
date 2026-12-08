@@ -4,12 +4,13 @@ from migration.common.runtime import MigrationError
 from unittest.mock import Mock
 
 class EditorialReviewTests(unittest.TestCase):
-    def test_preview_only(self):
+    def test_registered_modes(self):
         stages=load_manifest()
         p={"id":"0160-test","stage":"0160","mode":"preview","spec_sha":"a"*40}
         self.assertEqual(resolve(p,stages)[1],"preview")
+        self.assertEqual(resolve(dict(p,mode="apply"),stages)[1],"apply")
         with self.assertRaises(MigrationError):
-            resolve(dict(p,mode="apply"),stages)
+            resolve(dict(p,mode="verify"),stages)
 
     def test_semantic_blank_and_flags(self):
         from migration.common.duplicate_supplement import Content
