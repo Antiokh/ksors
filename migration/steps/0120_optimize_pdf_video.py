@@ -36,7 +36,10 @@ def freeze(v):
         return list(v)
     return v
 
-def pdf_preflight(doc):
+def pdf_preflight(doc, diagnostics=None):
+    if diagnostics is None:
+        diagnostics = {}
+    diagnostics.update(page_count=len(doc), xref_count=doc.xref_length())
     if doc.needs_pass or doc.is_encrypted:
         return "encrypted_pdf"
     if doc.is_repaired:
@@ -49,9 +52,14 @@ def pdf_preflight(doc):
     if re.search(r"pdfaid:|pdfuaid:|pdfxid:",xml,re.I):
         return "archival_or_accessibility_standard"
     markers=re.compile(r"/(?:ByteRange|Sig|DocMDP|JavaScript|JS|Launch|RichMedia|XFA|EmbeddedFiles|EmbeddedFile|AcroForm|OpenAction|AA|StructTreeRoot|OCProperties|Encrypt|Collection|OutputIntents)\b")
+    # Record names and object numbers only, never raw private PDF object text.
+    found=collections.defaultdict(list)
     for x in range(1,doc.xref_length()):
-        if markers.search(doc.xref_object(x,compressed=True)):
-            return "sensitive_pdf_structure"
+        for name in {m.group(0)[1:] for m in markers.finditer(doc.xref_object(x,compressed=True))}:
+            found[name].append(x)
+    if found:
+        diagnostics["sensitive_markers"]={k:{"count":len(v),"xref_sample":v[:20]} for k,v in sorted(found.items())}
+        return "sensitive_pdf_structure"
     for page in doc:
         if page.first_annot or page.first_widget:
             return "annotations_or_widgets"
@@ -74,13 +82,15 @@ def snapshot(doc):
 
 def optimize_pdf(data):
     with pymupdf.open(stream=data,filetype="pdf") as doc:
-        reason=pdf_preflight(doc)
+        diagnostics={}
+        reason=pdf_preflight(doc,diagnostics)
         if reason:
-            return None,{"reason":reason}
+            return None,{"reason":reason,"preflight":diagnostics}
         before=snapshot(doc)
         candidate=doc.tobytes(garbage=4,deflate=True,deflate_images=True,deflate_fonts=True,use_objstms=1)
     with pymupdf.open(stream=candidate,filetype="pdf") as doc:
-        reason=pdf_preflight(doc)
+        candidate_diagnostics={}
+        reason=pdf_preflight(doc,candidate_diagnostics)
         after=snapshot(doc) if not reason else None
     checks={"page_count":after is not None and len(before["pages"])==len(after["pages"]),
             "page_geometry":after is not None and [p["geometry"] for p in before["pages"]]==[p["geometry"] for p in after["pages"]],
@@ -89,7 +99,7 @@ def optimize_pdf(data):
             "links_exact":after is not None and [p["links"] for p in before["pages"]]==[p["links"] for p in after["pages"]],
             "document_metadata":after is not None and all(before[k]==after[k] for k in ("metadata","xml_sha256","toc","page_labels"))}
     info={"pages":len(before["pages"]),"links":sum(len(p["links"]) for p in before["pages"]),"checks":checks,
-          "candidate_bytes":len(candidate),"candidate_sha256":sha(candidate),"reason":reason}
+          "candidate_bytes":len(candidate),"candidate_sha256":sha(candidate),"reason":reason,"preflight":diagnostics,"candidate_preflight":candidate_diagnostics}
     if not all(checks.values()):
         info["reason"]="content_or_structure_difference"
         return None,info
@@ -172,6 +182,10 @@ def review_video(ctx,api,gh,commit,row,current,refs,record):
 
 def run(ctx,spec,report):
     require(ctx.mode=="preview" and set(spec)=={"stage","mode","state_sha","plan","ids","expected_count"} and spec["expected_count"]==14,"invalid_pdf_video_spec")
+    require(shutil.which("ffprobe"),"ffprobe_missing")
+    version=subprocess.run(["ffprobe","-version"],capture_output=True,text=True,timeout=15,check=False)
+    require(version.returncode==0 and version.stdout.startswith("ffprobe version "),"ffprobe_unavailable")
+    report["ffprobe_version"]=version.stdout.splitlines()[0]
     p=spec["plan"]
     require(set(p)=={"plan_commit","plan_path","plan_blob"} and p["plan_path"]=="ksors/storage-cleanup/plan-20261208T122959982472Z.json" and HEX40.fullmatch(p["plan_commit"]) and HEX40.fullmatch(p["plan_blob"]),"invalid_plan_identity")
     batch=verify_proof(ctx.private,ctx.state["stages"]["0090"]["proof"])

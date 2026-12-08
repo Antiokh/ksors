@@ -38,3 +38,24 @@ class PdfVideoTests(unittest.TestCase):
         private.read.return_value=({"status":"ok","directus_write":False,"results":[]},"a"*40)
         with self.assertRaises(MigrationError):
             check_dependencies(private,self.steps["0120"],state)
+
+    def test_sensitive_markers_diagnostic_preserves_guard(self):
+        with pymupdf.open() as doc:
+            doc.new_page()
+            doc.xref_set_key(doc.pdf_catalog(),"OpenAction","[0 /Fit]")
+            info={}
+            self.assertEqual(self.mod.pdf_preflight(doc,info),"sensitive_pdf_structure")
+            self.assertIn("OpenAction",info["sensitive_markers"])
+            self.assertIn(doc.pdf_catalog(),info["sensitive_markers"]["OpenAction"]["xref_sample"])
+
+    def test_actual_ffprobe_fixture(self):
+        import shutil, subprocess, tempfile
+        from pathlib import Path
+        if not shutil.which("ffprobe") or not shutil.which("ffmpeg"):
+            self.skipTest("local FFmpeg tools unavailable; CI explicitly provisions them")
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/"fixture.mp4"
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","color=c=black:s=32x32:r=10:d=1","-c:v","mpeg4","-y",str(path)],check=True,timeout=30)
+            result=self.mod.media_probe(path.read_bytes(),".mp4")
+            self.assertAlmostEqual(result["duration"],1.0,places=1)
+            self.assertTrue(any(x["codec_type"]=="video" for x in result["streams"]))

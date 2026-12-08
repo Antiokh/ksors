@@ -29,3 +29,5 @@ The runner checks the local Git revision against public main. It uses the same s
 ## Future writes and recovery
 
 Before enabling an apply stage, implement immutable exact-preview approval, stage/state dependency gates, durable per-item write intents and verification, a no-replay guard across attempts, detailed private results and tested rollback/reconciliation. Mode defaults to preview but must be allowed by the stage. Never auto-retry an uncertain write. Preserve originals and all historical evidence. Do not modify active runner code while a production job is outstanding.
+
+Stage 0120 retries use a fresh state-bound private request and run directory. Both CI and migration workflow explicitly install FFmpeg and exercise a real ffprobe fixture before running the stage. PDF guards remain conservative; reports record specific structural marker names and bounded object-number samples, not PDF object contents.

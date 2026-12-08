@@ -8,6 +8,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install and verify FFmpeg tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          bash automation/check_media_tools.sh
       - run: pip install -r requirements.txt
       - run: python -m py_compile sync.py media.py audit.py
       - run: python -m unittest discover -s tests -v
