@@ -207,9 +207,10 @@
       ],
       "entrypoint": "migration/steps/0140_restore_missing_images.py",
       "target_entrypoint": "migration/steps/0140_restore_missing_images.py",
-      "implementation": "numbered_preview",
+      "implementation": "numbered_guarded_apply",
       "modes": [
-        "preview"
+        "preview",
+        "apply"
       ],
       "dependency_proofs": {
         "0130": "numbered_document_originals_review"

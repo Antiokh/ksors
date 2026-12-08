@@ -10,13 +10,14 @@ from migration.common.runtime import MigrationError
 from migration.tools.inventory_missing_images import relation,safe_rel,inspect
 
 class ImageRecoveryTests(unittest.TestCase):
-    def test_preview_only(self):
+    def test_registered_modes(self):
         steps=load_manifest()
         mod=load_stage(steps["0140"])
         pointer={"id":"0140-test","stage":"0140","mode":"preview","spec_sha":"a"*40}
         self.assertEqual(resolve(pointer,steps)[1],"preview")
+        self.assertEqual(resolve(dict(pointer,mode="apply"),steps)[1],"apply")
         with self.assertRaises(MigrationError):
-            resolve(dict(pointer,mode="apply"),steps)
+            resolve({"id":"0130-test","stage":"0130","mode":"apply","spec_sha":"a"*40},steps)
         self.assertEqual(mod.legacy_path("https://sunarodnici.rs/wp-content/uploads/2024/a.jpg"),"2024/a.jpg")
         self.assertIsNone(mod.legacy_path("https://other.example/wp-content/uploads/2024/a.jpg"))
         self.assertIsNone(mod.legacy_path("/wp-content/uploads/../a.jpg"))
@@ -56,3 +57,36 @@ class ImageRecoveryTests(unittest.TestCase):
         mod=load_stage(load_manifest()["0140"])
         with self.assertRaises(MigrationError):
             mod.run(SimpleNamespace(mode="preview"),{"staging":{}},{})
+
+    def test_guarded_apply_requires_exact_preview_approval(self):
+        from types import SimpleNamespace
+        from migration.common.recovered_image_apply import apply_recovered
+        mod=load_stage(load_manifest()["0140"])
+        with self.assertRaises(MigrationError):
+            apply_recovered(SimpleNamespace(mode="apply"),{}, {},mod.Links,mod.check_webp)
+        ctx=SimpleNamespace(mode="apply",state={"stages":{"0140":{"status":"recovered_asset_verified","recovered_verification":{"path":"test","sha":"a"*40}}}})
+        with self.assertRaises(MigrationError):
+            apply_recovered(ctx,{"stage":"0140","mode":"apply","state_sha":"b"*40,"preview":{"path":"test","sha":"a"*40},"approval":{"operation":"wrong","preview_sha":"a"*40}}, {},mod.Links,mod.check_webp)
+
+    def test_exact_src_guard(self):
+        from migration.common.recovered_image_apply import checked_body
+        from migration.common.storage import sha
+        mod=load_stage(load_manifest()["0140"])
+        url="/wp-content/uploads/a.jpg"
+        body='<p>text</p><img alt="x" src="'+url+'">'
+        article={"id":1,"alias":"1","status":"published","text":body}
+        row={"article_id":1,"article_alias":"1","article_status":"published","path":"a.jpg","body_sha256":sha(body.encode()),"current_references":mod.Links(body).refs}
+        self.assertEqual(checked_body(article,row,mod.Links),(body,url))
+        with self.assertRaises(MigrationError):
+            checked_body(dict(article,text=body+"changed"),row,mod.Links)
+        duplicate=body+"<p>"+url+"</p>"
+        with self.assertRaises(MigrationError):
+            checked_body(dict(article,text=duplicate),dict(row,body_sha256=sha(duplicate.encode())),mod.Links)
+
+    def test_uncertain_write_is_not_retried(self):
+        import requests
+        from migration.common.recovered_image_apply import single_request
+        fn=Mock(side_effect=requests.Timeout)
+        with self.assertRaises(MigrationError):
+            single_request(fn,"upload")
+        fn.assert_called_once()

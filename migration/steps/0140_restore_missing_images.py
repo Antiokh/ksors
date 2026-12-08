@@ -48,6 +48,9 @@ class ReadOnlyDirectus(Directus):
         raise StorageError("write_disabled_in_preview")
 
 def run(ctx,spec,report):
+    if ctx.mode=="apply":
+        from migration.common.recovered_image_apply import apply_recovered
+        return apply_recovered(ctx,spec,report,Links,check_webp)
     if "staging" in spec:
         return verify_recovered(ctx,spec,report)
     require(ctx.mode=="preview" and set(spec)=={"stage","mode","state_sha","historical_residual_report"},"invalid_image_preview_spec")
