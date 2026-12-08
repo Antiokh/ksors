@@ -149,6 +149,9 @@
       ],
       "dependency_proofs": {
         "0090": "legacy_storage_batch"
+      },
+      "tools_by_mode": {
+        "verify": []
       }
     },
     {
@@ -165,6 +168,9 @@
       ],
       "dependency_proofs": {
         "0100": "legacy_storage_apply"
+      },
+      "tools_by_mode": {
+        "preview": []
       }
     },
     {
@@ -181,6 +187,11 @@
       ],
       "dependency_proofs": {
         "0110": "numbered_storage_review"
+      },
+      "tools_by_mode": {
+        "preview": [
+          "ffprobe"
+        ]
       }
     },
     {
@@ -197,6 +208,9 @@
       ],
       "dependency_proofs": {
         "0120": "numbered_pdf_video_review"
+      },
+      "tools_by_mode": {
+        "preview": []
       }
     },
     {
@@ -214,6 +228,10 @@
       ],
       "dependency_proofs": {
         "0130": "numbered_document_originals_review"
+      },
+      "tools_by_mode": {
+        "preview": [],
+        "apply": []
       }
     },
     {
@@ -231,6 +249,10 @@
       ],
       "dependency_proofs": {
         "0140": "numbered_image_recovery_reconciliation"
+      },
+      "tools_by_mode": {
+        "preview": [],
+        "apply": []
       }
     },
     {

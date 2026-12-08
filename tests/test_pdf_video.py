@@ -49,10 +49,11 @@ class PdfVideoTests(unittest.TestCase):
             self.assertIn(doc.pdf_catalog(),info["sensitive_markers"]["OpenAction"]["xref_sample"])
 
     def test_actual_ffprobe_fixture(self):
-        import shutil, subprocess, tempfile
+        import os, shutil, subprocess, tempfile
         from pathlib import Path
-        if not shutil.which("ffprobe") or not shutil.which("ffmpeg"):
-            self.skipTest("local FFmpeg tools unavailable; CI explicitly provisions them")
+        if os.environ.get("KSORS_MEDIA_INTEGRATION") != "1":
+            self.skipTest("media integration runs in its dedicated CI job")
+        self.assertTrue(shutil.which("ffprobe") and shutil.which("ffmpeg"), "media tools required for integration")
         with tempfile.TemporaryDirectory() as root:
             path=Path(root)/"fixture.mp4"
             subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","color=c=black:s=32x32:r=10:d=1","-c:v","mpeg4","-y",str(path)],check=True,timeout=30)

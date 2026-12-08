@@ -8,11 +8,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install and verify FFmpeg tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg
-          bash automation/check_media_tools.sh
       - run: pip install -r requirements.txt
       - run: python -m py_compile sync.py media.py audit.py
       - run: python -m unittest discover -s tests -v
+  media-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Provision only missing FFmpeg tools
+        timeout-minutes: 5
+        run: bash automation/ensure_media_tools.sh ffmpeg ffprobe
+      - name: Real MP4 integration test
+        env:
+          KSORS_MEDIA_INTEGRATION: '1'
+        run: python -m unittest discover -s tests -p test_pdf_video.py -v

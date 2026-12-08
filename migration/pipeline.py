@@ -23,6 +23,10 @@ def load_manifest(path=None):
             require(entry == f"migration/steps/{sid}_{name}.py", "invalid_stage_entrypoint")
             modes = step.get("modes")
             require(isinstance(modes, list) and bool(modes) and set(modes) <= MODES, "invalid_stage_modes")
+            tools = step.get("tools_by_mode")
+            require(isinstance(tools, dict) and set(tools) == set(modes), "invalid_stage_tool_modes")
+            for required in tools.values():
+                require(isinstance(required, list) and all(isinstance(x, str) and x in ("ffprobe", "ffmpeg") for x in required) and len(set(required)) == len(required), "invalid_stage_tools")
             proofs = step.get("dependency_proofs", {})
             require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply","numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review","numbered_image_recovery_reconciliation") for v in proofs.values()), "invalid_dependency_proof_types")
         seen[sid] = step
@@ -39,6 +43,10 @@ def resolve(pointer, stages):
     require(step.get("entrypoint") is not None, "stage_not_implemented")
     require(isinstance(mode, str) and mode in step["modes"], "stage_mode_not_enabled")
     return step, mode
+
+def required_tools(pointer, stages):
+    step, mode = resolve(pointer, stages)
+    return list(step["tools_by_mode"][mode])
 
 def load_stage(step):
     path = ROOT / step["entrypoint"]
