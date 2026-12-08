@@ -173,9 +173,15 @@
       "depends_on": [
         "0110"
       ],
-      "entrypoint": null,
+      "entrypoint": "migration/steps/0120_optimize_pdf_video.py",
       "target_entrypoint": "migration/steps/0120_optimize_pdf_video.py",
-      "implementation": "planned"
+      "implementation": "numbered_preview",
+      "modes": [
+        "preview"
+      ],
+      "dependency_proofs": {
+        "0110": "numbered_storage_review"
+      }
     },
     {
       "id": "0130",

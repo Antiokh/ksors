@@ -24,7 +24,7 @@ def load_manifest(path=None):
             modes = step.get("modes")
             require(isinstance(modes, list) and bool(modes) and set(modes) <= MODES, "invalid_stage_modes")
             proofs = step.get("dependency_proofs", {})
-            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply") for v in proofs.values()), "invalid_dependency_proof_types")
+            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply","numbered_storage_review") for v in proofs.values()), "invalid_dependency_proof_types")
         seen[sid] = step
     return seen
 
@@ -57,6 +57,8 @@ def verify_proof(private, proof):
         require(re.fullmatch(r"ksors/storage-cleanup/replace-batch-[0-9]+T[0-9]+Z\.json", path) and n == 75, "unexpected_batch_proof")
     elif kind == "legacy_storage_apply":
         require(re.fullmatch(r"automation/results/storage-apply-[a-z0-9-]+-[0-9]+-[0-9]+\.json", path) and n == 25, "unexpected_apply_proof")
+    elif kind == "numbered_storage_review":
+        require(re.fullmatch(r"migration/runs/0110/0110-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 51, "unexpected_review_proof")
     else:
         raise MigrationError("unsupported_proof_kind")
     data, digest = private.read(path, proof["sha"])
@@ -64,9 +66,13 @@ def verify_proof(private, proof):
     if kind == "legacy_storage_batch":
         counts = data.get("counts", {})
         require(data.get("apply") is True and counts == {"verified":74,"already_verified":1} and len(data.get("files", [])) == n and data.get("file_records_deleted") == 0 and data.get("articles_modified") == 0, "dependency_not_verified")
-    else:
+    elif kind == "legacy_storage_apply":
         rows = data.get("results", [])
         require(data.get("task") == "storage_apply" and data.get("status") == "ok" and data.get("directus_write") is True and data.get("counts") == {"verified":n} and len(rows) == n and all(r.get("state") == "verified" for r in rows) and len({r.get("id") for r in rows}) == n and all(v == "ok" for v in data.get("checks", {}).values()) and data.get("checks", {}).get("storage") == "ok", "dependency_not_verified")
+    else:
+        rows = data.get("results", [])
+        counts = data.get("counts", {})
+        require(data.get("stage") == "0110" and data.get("mode") == "preview" and data.get("status") == "ok" and data.get("directus_write") is False and len(rows) == n and len({r.get("id") for r in rows}) == n and counts == {"blocked_reference":15,"retention_review":35,"protected_review":1} and all(sum(r.get("state")==k for r in rows)==v for k,v in counts.items()) and data.get("ready_ids") == [] and data.get("file_records_deleted") == 0 and data.get("articles_modified") == 0 and data.get("checks",{}).get("stage") == "ok", "dependency_review_incomplete")
     return data
 
 def check_dependencies(private, step, state):
@@ -74,9 +80,11 @@ def check_dependencies(private, step, state):
     result = []
     for sid in step["depends_on"]:
         entry = state["stages"].get(sid, {})
-        require(entry.get("status") == "verified", "dependency_not_verified")
+        kind = step["dependency_proofs"][sid]
+        expected_status = "review_completed" if kind == "numbered_storage_review" else "verified"
+        require(entry.get("status") == expected_status, "dependency_not_verified")
         proof = entry.get("proof")
         require(isinstance(proof, dict) and proof.get("kind") == step["dependency_proofs"][sid], "dependency_proof_kind_mismatch")
         verify_proof(private, proof)
-        result.append({"stage":sid,"status":"verified","proof":proof})
+        result.append({"stage":sid,"status":expected_status,"proof":proof})
     return result

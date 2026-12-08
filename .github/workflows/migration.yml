@@ -23,7 +23,7 @@ jobs:
       - name: Install pinned dependencies
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install --disable-pip-version-check -q requests==2.32.5 Pillow==11.3.0
+          .venv/bin/pip install --disable-pip-version-check -q requests==2.32.5 Pillow==11.3.0 PyMuPDF==1.26.5
       - name: Validate runner
         run: |
           .venv/bin/python -m compileall -q migration automation
