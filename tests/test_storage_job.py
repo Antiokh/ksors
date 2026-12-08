@@ -71,7 +71,7 @@ class NumberedPipelineGuards(unittest.TestCase):
     def test_completed_stage_apply_and_unimplemented_stage_rejected(self):
         from migration.pipeline import resolve
         from migration.common.runtime import MigrationError
-        for p in (dict(self.pointer, mode="apply"), dict(self.pointer, stage="0130", id="0130-test"), dict(self.pointer, id="../escape"), dict(self.pointer, spec_sha="bad")):
+        for p in (dict(self.pointer, mode="apply"), dict(self.pointer, stage="0140", id="0140-test"), dict(self.pointer, id="../escape"), dict(self.pointer, spec_sha="bad")):
             with self.assertRaises(MigrationError):
                 resolve(p, self.stages)
 

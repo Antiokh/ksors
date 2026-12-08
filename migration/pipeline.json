@@ -189,9 +189,15 @@
       "depends_on": [
         "0120"
       ],
-      "entrypoint": null,
+      "entrypoint": "migration/steps/0130_restore_documents.py",
       "target_entrypoint": "migration/steps/0130_restore_documents.py",
-      "implementation": "planned"
+      "implementation": "numbered_preview",
+      "modes": [
+        "preview"
+      ],
+      "dependency_proofs": {
+        "0120": "numbered_pdf_video_review"
+      }
     },
     {
       "id": "0140",
