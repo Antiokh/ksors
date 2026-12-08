@@ -42,3 +42,17 @@ class ImageRecoveryTests(unittest.TestCase):
         private.read.return_value=({"stage":"0130","status":"ok","results":[]},"a"*40)
         with self.assertRaises(MigrationError):
             verify_proof(private,{"path":"migration/runs/0130/0130-preview-test/123-1/report.json","sha":"a"*40,"kind":"numbered_document_originals_review","expected_count":7})
+
+    def test_recovered_webp_profile(self):
+        mod=load_stage(load_manifest()["0140"])
+        stream=io.BytesIO()
+        Image.new("RGB",(10,20)).save(stream,format="WEBP",quality=50)
+        mod.check_webp(stream.getvalue(),10,20)
+        with self.assertRaises(MigrationError):
+            mod.check_webp(stream.getvalue(),20,10)
+
+    def test_recovered_unpinned_spec_rejected(self):
+        from types import SimpleNamespace
+        mod=load_stage(load_manifest()["0140"])
+        with self.assertRaises(MigrationError):
+            mod.run(SimpleNamespace(mode="preview"),{"staging":{}},{})

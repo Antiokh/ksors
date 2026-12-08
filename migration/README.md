@@ -37,3 +37,5 @@ Stage 0130 initially reviews known 487-post document sources and live document r
 0130 follow-up preview verifies the seven local originals from a pinned private commit, rechecks previous document hashes and public access, and reports historical explicit vs attachment-only links. It never uploads or publishes them.
 
 Stage 0140 initial preview checks only current references and possible live filename matches for the seven historical unresolved paths. No replacement is inferred. Local ZIP inventory: `python migration/tools/inventory_missing_images.py --report <historical residual report JSON> --archive <original ZIP> --out <fresh inventory JSON>`. Inventory records candidate names, full decode, dimensions, SHA-256 and CRC, with explicit ambiguity; no extraction, upload or Directus writes. Review candidate content before any apply.
+
+0140 recovered-image follow-up checks pinned original and derivative bytes and hashes, HEIC signature, WebP full decode and 1000px limit, exact current article body/reference, and existing exact live WebP matches. It does not repeat HEIC decoding or infer the encoder quality from the bitstream; no production writes.
