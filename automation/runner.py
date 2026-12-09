@@ -13,6 +13,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from migration.common.runtime import Private, MigrationError, require, request, EXPECTED_URL, HEX40
+from migration.common.buffered_evidence import BufferedPrivate
 from migration.pipeline import load_manifest, resolve, load_stage, check_dependencies
 
 def now():
@@ -53,6 +54,9 @@ def main():
     private = Private(pat)
     private.check()
     root = f"migration/runs/{stage_id}/{task_id}/{run_id}-{attempt}"
+    # Stage 0160 keeps evidence on the runner until execution has stopped.
+    if stage_id == "0160":
+        private = BufferedPrivate(pat, root)
     ctx = SimpleNamespace(private=private, mode=mode, url=url, token=token, root=root)
     report = {"schema_version":1,"stage":stage_id,"mode":mode,"task_id":task_id,"run_id":run_id,"attempt":attempt,"code_sha":code_sha,"entrypoint":step["entrypoint"],"entrypoint_sha256":hashlib.sha256((ROOT / step["entrypoint"]).read_bytes()).hexdigest(),"manifest_sha256":hashlib.sha256((ROOT / "migration/pipeline.json").read_bytes()).hexdigest(),"spec_sha":pointer["spec_sha"],"started_at":now(),"directus_write":False,"checks":{}}
     print(f"Stage {stage_id} mode {mode}: starting", flush=True)
@@ -79,6 +83,8 @@ def main():
         report["error"] = "unexpected_error"
     report["finished_at"] = now()
     private.write(root + "/report.json", report)
+    if isinstance(private, BufferedPrivate):
+        private.flush()
     print("Private report written and verified. Stage status: " + report["status"], flush=True)
     return 0 if report["status"] == "ok" else 1
 

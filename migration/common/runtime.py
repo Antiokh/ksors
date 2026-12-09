@@ -24,13 +24,13 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 OPENER = urllib.request.build_opener(NoRedirect)
 
-def request(url, token, *, github=False, body=None):
+def request(url, token, *, github=False, body=None, method=None):
     headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json" if github else "application/json", "User-Agent": "ksors-numbered-runner"}
     if github:
         headers["X-GitHub-Api-Version"] = "2022-11-28"
     if body is not None:
         headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, headers=headers, data=None if body is None else json.dumps(body).encode(), method="GET" if body is None else "PUT")
+    req = urllib.request.Request(url, headers=headers, data=None if body is None else json.dumps(body).encode(), method=method or ("GET" if body is None else "PUT"))
     try:
         with OPENER.open(req, timeout=45) as res:
             raw = res.read(4 * 1024 * 1024 + 1)
