@@ -1,27 +1,59 @@
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-
-OUT=Path("legal-audit"); OUT.mkdir(exist_ok=True)
+OUT=Path("legal-audit")
+OUT.mkdir(exist_ok=True)
+CSS = """
+.page-block > .inner:has(> .aside:empty) { grid-template-columns:minmax(0,1fr); }
+.page-block > .inner > .main { min-width:0; }
+.page_faq > .page-block, .page_registration > .page-block { box-sizing:border-box; max-width:1920px; margin-inline:auto; padding-inline:clamp(1em,3.9vw,3.5em); }
+.page_faq > .page-block + .page-block { margin-top:clamp(1.5em,3vw,3em); }
+.page_faq .page-block > .inner > .main > .text, .page_registration .page-block > .inner > .main > .text { max-width:70.6875em; }
+"""
 JS=r"""() => {
- const props=['backgroundColor','color','borderRadius','padding','margin','fontFamily','fontSize','fontWeight','lineHeight','display','width','maxWidth','gridTemplateColumns','gap','border','boxShadow'];
- const desc=e=>{const s=getComputedStyle(e);return {tag:e.tagName,cls:e.className,id:e.id,attrs:[...e.attributes].map(x=>[x.name,x.value]),style:Object.fromEntries(props.map(p=>[p,s[p]]))}};
- const tokens={};
- const rules=[];
- function walk(rs,source,context=[]){for(const r of rs){if(r.style){for(const k of r.style){if(k.startsWith('--'))(tokens[k]??=[]).push({value:r.style.getPropertyValue(k).trim(),selector:r.selectorText,source});}if(r.selectorText&&/page-block|\.content\[|\.inner\[|\.main\[|ui-nav|\.banner\[|\.text\[|\.card\[/.test(r.selectorText)&&rules.length<250)rules.push({selector:r.selectorText,css:r.style.cssText,source,context});}if(r.cssRules)walk(r.cssRules,source,[...context,r.conditionText||'group']);}}
- for(const sh of document.styleSheets){try{walk(sh.cssRules,sh.href)}catch{}}
- const root=getComputedStyle(document.documentElement);
- const computed=Object.fromEntries(Object.keys(tokens).map(k=>[k,root.getPropertyValue(k).trim()]).filter(([k,v])=>v));
- const blocks=[...document.querySelectorAll('.page-block')].map(e=>({block:desc(e),children:[...e.children].map(x=>({self:desc(x),children:[...x.children].map(desc)}))}));
- const samples=[...document.querySelectorAll('.banner,.ui-nav,.footer .inner,.page .container,.page-block .main,.page-block .text')].slice(0,25).map(desc);
- return {tokens,computed,rules,blocks,samples};
+ const desc=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return {x:Math.round(r.x),width:Math.round(r.width),height:Math.round(r.height),background:s.backgroundColor,color:s.color,radius:s.borderRadius,grid:s.gridTemplateColumns}};
+ const blocks=[...document.querySelectorAll('.page-block')].map(e=>{
+   const grid=e.querySelector(':scope > .inner'), main=grid?.querySelector(':scope > .main'), aside=grid?.querySelector(':scope > .aside'), card=main?.querySelector('.text > span > div');
+   return {id:e.id,block:desc(e),grid:grid&&desc(grid),main:main&&desc(main),aside:aside&&{children:aside.children.length,empty:aside.matches(':empty'),images:aside.querySelectorAll('img').length},card:card&&desc(card),details:e.querySelectorAll('details').length};
+ });
+ return {url:location.href,viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,details:document.querySelectorAll('.page-block details').length,summaries:document.querySelectorAll('.page-block summary').length,blocks};
 }"""
+rows=[]
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path="/usr/bin/google-chrome",headless=True,args=["--no-sandbox"])
-    page=browser.new_page(viewport={"width":1440,"height":1000})
-    page.goto("https://sunarodnici.rs/legal",wait_until="domcontentloaded",timeout=30000)
-    page.wait_for_timeout(1000)
-    data=page.evaluate(JS)
-    (OUT/"design-tokens.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
-    print("DESIGN "+json.dumps({"computed":data["computed"],"tokens":data["tokens"],"rules":[r for r in data["rules"] if "ContentBlock" in (r["source"] or "")][:40],"blocks":data["blocks"],"samples":data["samples"][:8]},ensure_ascii=False))
+    for route in ("legal","faq","registration"):
+        for device,w,h in (("desktop",1440,1000),("mobile",390,844)):
+            page=browser.new_page(viewport={"width":w,"height":h},device_scale_factor=1)
+            errors=[]
+            page.on("pageerror",lambda e:errors.append(str(e)[:200]))
+            res=page.goto("https://sunarodnici.rs/"+route,wait_until="domcontentloaded",timeout=30000)
+            page.wait_for_timeout(900)
+            before=page.evaluate(JS)
+            page.screenshot(path=str(OUT/f"{route}-{device}-live.png"),animations="disabled")
+            toggles=[]
+            if route=="faq":
+                q=page.locator(".page-block details")
+                for i in range(q.count()):
+                    el=q.nth(i)
+                    summary=el.locator(":scope > summary")
+                    initially=el.evaluate("(e)=>e.open")
+                    summary.click(timeout=7000)
+                    opened=el.evaluate("(e)=>e.open")
+                    answer_visible=el.locator(":scope > div").is_visible()
+                    summary.click(timeout=7000)
+                    closed=not el.evaluate("(e)=>e.open")
+                    toggles.append({"i":i,"initially":initially,"opened":opened,"answer_visible":answer_visible,"closed":closed})
+                page.evaluate("scrollTo(0,0)")
+            page.add_style_tag(content=CSS)
+            after=page.evaluate(JS)
+            page.screenshot(path=str(OUT/f"{route}-{device}-prototype.png"),animations="disabled")
+            if route=="faq" and page.locator(".page-block details").count():
+                page.locator(".page-block details summary").first.click()
+                page.screenshot(path=str(OUT/f"{route}-{device}-prototype-open.png"),animations="disabled")
+            rows.append({"route":route,"device":device,"http":res.status if res else None,"errors":errors,"before":before,"prototype":after,"toggles":toggles})
+            page.close()
     browser.close()
+(OUT/"report.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2))
+(OUT/"prototype.css").write_text(CSS)
+for row in rows:
+    print("VERIFY "+json.dumps(row,ensure_ascii=False))
