@@ -1,6 +1,6 @@
 {
-  "id": "0160-category-additions-preview-20261209",
+  "id": "0160-category-additions-apply-20261209",
   "stage": "0160",
-  "mode": "preview",
-  "spec_sha": "517ea2bf73479eaef48f28f95e01a2f46c040d53"
+  "mode": "apply",
+  "spec_sha": "3efb3ef50ba55dffb0583f6781a3e1d3b3ed2809"
 }
