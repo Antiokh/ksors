@@ -282,9 +282,18 @@
       "depends_on": [
         "0160"
       ],
-      "entrypoint": null,
+      "entrypoint": "migration/steps/0170_migrate_aliases_and_redirects.py",
       "target_entrypoint": "migration/steps/0170_migrate_aliases_and_redirects.py",
-      "implementation": "planned"
+      "implementation": "numbered_preview",
+      "modes": [
+        "preview"
+      ],
+      "tools_by_mode": {
+        "preview": []
+      },
+      "dependency_proofs": {
+        "0160": "numbered_category_residual_reconciliation"
+      }
     },
     {
       "id": "0180",

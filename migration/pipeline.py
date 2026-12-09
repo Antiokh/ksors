@@ -28,7 +28,7 @@ def load_manifest(path=None):
             for required in tools.values():
                 require(isinstance(required, list) and all(isinstance(x, str) and x in ("ffprobe", "ffmpeg") for x in required) and len(set(required)) == len(required), "invalid_stage_tools")
             proofs = step.get("dependency_proofs", {})
-            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply","numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review","numbered_image_recovery_reconciliation","numbered_canonical_content_consolidation") for v in proofs.values()), "invalid_dependency_proof_types")
+            require(isinstance(proofs, dict) and set(proofs) == set(deps) and all(v in ("legacy_storage_batch","legacy_storage_apply","numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review","numbered_image_recovery_reconciliation","numbered_canonical_content_consolidation","numbered_category_residual_reconciliation") for v in proofs.values()), "invalid_dependency_proof_types")
         seen[sid] = step
     return seen
 
@@ -75,6 +75,8 @@ def verify_proof(private, proof):
         require(re.fullmatch(r"migration/runs/0140/0140-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 1, "unexpected_image_recovery_proof")
     elif kind == "numbered_canonical_content_consolidation":
         require(re.fullmatch(r"migration/runs/0150/0150-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 5, "unexpected_content_consolidation_proof")
+    elif kind == "numbered_category_residual_reconciliation":
+        require(re.fullmatch(r"migration/runs/0160/0160-category-residual-apply-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json", path) and n == 99, "unexpected_category_proof")
     else:
         raise MigrationError("unsupported_proof_kind")
     data, digest = private.read(path, proof["sha"])
@@ -106,6 +108,9 @@ def verify_proof(private, proof):
     elif kind == "numbered_canonical_content_consolidation":
         rows=data.get("results",[])
         require(data.get("stage")=="0150" and data.get("mode")=="apply" and data.get("status")=="ok" and data.get("directus_write") is True and data.get("checks")=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"} and data.get("counts")=={"canonical_content_verified":n} and data.get("articles_modified")==n and len(rows)==n and all(r.get("state")=="canonical_content_verified" and r.get("duplicate_unchanged") is True for r in rows) and len({r["ids"][0] for r in rows})==n and data.get("remaining_duplicate_ids")==[r["ids"][1] for r in rows] and data.get("duplicates_retired")==data.get("articles_deleted")==data.get("file_records_deleted")==data.get("files_uploaded")==data.get("documents_modified")==0 and data.get("category_relations_added")==3 and data.get("gallery_relations_added")==14 and data.get("assets_verified")==73 and data.get("redirect_count")==12, "dependency_content_consolidation_incomplete")
+    elif kind == "numbered_category_residual_reconciliation":
+        ids = data.get("verified_ids", [])
+        require(data.get("stage")=="0160" and data.get("mode")=="apply" and data.get("operation")=="category_residual_apply" and data.get("status")=="ok" and data.get("directus_write") is True and data.get("checks")=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"} and data.get("global_readback_completed") is True and data.get("scope_count")==n and len(ids)==len(set(ids))==n and data.get("article_count")==508 and data.get("category_relations_added")==126 and data.get("category_relations_removed")==17 and data.get("junction_count_before")==1223 and data.get("junction_count_after")==1332 and all(data.get(k)==0 for k in ("articles_modified","categories_created","documents_modified","files_uploaded","file_records_deleted")), "dependency_category_reconciliation_incomplete")
     return data
 
 def check_dependencies(private, step, state):
@@ -117,8 +122,15 @@ def check_dependencies(private, step, state):
         expected_status = "review_completed" if kind in ("numbered_storage_review","numbered_pdf_video_review","numbered_document_originals_review") else "verified"
         if kind == "numbered_canonical_content_consolidation":
             expected_status = "content_consolidation_verified_retirement_deferred"
-        require(entry.get("status") == expected_status, "dependency_not_verified")
-        proof = entry.get("proof")
+        if kind == "numbered_category_residual_reconciliation":
+            # Early routing preview depends only on verified category work, not editorial closure.
+            category = entry.get("category_residual_apply", {})
+            require(category.get("status")=="applied_verified" and category.get("global_readback_completed") is True and category.get("scope_count")==99, "dependency_category_reconciliation_pending")
+            expected_status = "applied_verified"
+            proof = {"path":category.get("path"),"sha":category.get("sha"),"kind":kind,"expected_count":99}
+        else:
+            require(entry.get("status") == expected_status, "dependency_not_verified")
+            proof = entry.get("proof")
         require(isinstance(proof, dict) and proof.get("kind") == step["dependency_proofs"][sid], "dependency_proof_kind_mismatch")
         verify_proof(private, proof)
         result.append({"stage":sid,"status":expected_status,"proof":proof})
