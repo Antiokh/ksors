@@ -158,6 +158,9 @@ def probe(path):
         return {"path":path,"error":type(e).__name__}
 
 def run(ctx,spec,report):
+    if spec.get("operation") in ("alias_exact_preview","alias_apply"):
+        from migration.common.alias_apply import run as guarded
+        return guarded(ctx,spec,report)
     require(ctx.mode=="preview" and set(spec)=={"stage","mode","state_sha","operation","candidates"} and spec["operation"]=="alias_preview","invalid_alias_preview")
     state=ctx.state["stages"]
     checkpoint=state["0170"]["historical_alias_candidates"]

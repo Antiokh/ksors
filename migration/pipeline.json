@@ -284,12 +284,14 @@
       ],
       "entrypoint": "migration/steps/0170_migrate_aliases_and_redirects.py",
       "target_entrypoint": "migration/steps/0170_migrate_aliases_and_redirects.py",
-      "implementation": "numbered_preview",
+      "implementation": "numbered_guarded_apply",
       "modes": [
-        "preview"
+        "preview",
+        "apply"
       ],
       "tools_by_mode": {
-        "preview": []
+        "preview": [],
+        "apply": []
       },
       "dependency_proofs": {
         "0160": "numbered_category_residual_reconciliation"

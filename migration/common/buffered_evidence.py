@@ -19,7 +19,7 @@ class BufferedPrivate(Private):
 
     def write(self, path, obj):
         path = safe_path(path)
-        if path.startswith("migration/guards/0160/"):
+        if path.startswith(("migration/guards/0160/","migration/guards/0170/")):
             require(not self.guard_written, "duplicate_remote_guard")
             digest = super().write(path, obj)
             self.guard_written = True

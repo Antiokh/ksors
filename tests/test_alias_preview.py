@@ -9,8 +9,8 @@ class AliasPreviewTests(unittest.TestCase):
         return {"id":i,"status":"published","title":"Example","alias":alias,"date":"2023-01-01","hidden":False,"legacy_urls":legacy}
     def candidate(self,i,alias):
         return {"id":i,"title":"Example","date":"2023-01-01","before_alias":alias,"old_path":"/news/"+alias,"proposed_alias":"2023-01-01-example"}
-    def test_no_apply(self):
-        with self.assertRaises(MigrationError): resolve({"id":"0170-test","stage":"0170","mode":"apply","spec_sha":"a"*40},load_manifest())
+    def test_preview_registered(self):
+        self.assertEqual(resolve({"id":"0170-test","stage":"0170","mode":"preview","spec_sha":"a"*40},load_manifest())[1],"preview")
     def test_config(self):
         a="location = /news/1 { return 302 https://sunarodnici.rs/news/example$is_args$args; }"
         b=a.replace("/news/1 {","/news/1/ {")
