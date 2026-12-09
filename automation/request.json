@@ -1,6 +1,6 @@
 {
-  "id": "0170-residual-alias-preview-20261209",
+  "id": "0170-residual-alias-apply-20261209",
   "stage": "0170",
-  "mode": "preview",
-  "spec_sha": "a7f8045daeaada58320cdf6bb1a5ed1d96357986"
+  "mode": "apply",
+  "spec_sha": "257f49920a1eed14988422266e4dc8a59aa054bd"
 }
