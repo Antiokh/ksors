@@ -11,7 +11,8 @@ with sync_playwright() as p:
   page.goto("https://sunarodnici.rs/",wait_until="domcontentloaded",timeout=20000)
   page.wait_for_timeout(500)
   before=page.evaluate(JS)
-  page.add_style_tag(content=CSS)
+  page.locator(".page-index > .legal style").first.evaluate("(e)=>{e.textContent=e.textContent.replace('overflow-wrap:anywhere;','word-break:normal;overflow-wrap:normal;hyphens:manual;')}")
+  page.locator("#memorial .memorial-item .title span").evaluate_all("(es)=>es.forEach(e=>{e.textContent=e.textContent.replace(/\\u00a0/g,' ')})")
   after=page.evaluate(JS)
   states=[]
   if w<=768:
