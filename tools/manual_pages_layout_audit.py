@@ -2,26 +2,27 @@ import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 OUT=Path("manual-audit");OUT.mkdir(exist_ok=True)
-JS=r"""() => {
- const d=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return {tag:e.tagName,cls:typeof e.className==='string'?e.className:'',attrs:[...e.attributes].map(a=>[a.name,a.value]),text:e.textContent.trim().slice(0,200),x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,display:s.display,position:s.position,overflow:s.overflowX,whiteSpace:s.whiteSpace,flex:s.flex,flexWrap:s.flexWrap,align:s.alignItems,gap:s.gap,padding:s.padding,font:s.fontSize,lineHeight:s.lineHeight}};
- const roots=[...document.querySelectorAll('.page .navbar,.page .bar')];
- const rules=[];
- function walk(rs,source,ctx=[]){for(const r of rs){if(r.style&&r.selectorText&&(/navbar|ui-nav|\.bar\[|\.dropdown\[/.test(r.selectorText)||roots.some(e=>{try{return e.matches(r.selectorText)}catch{return false}})))rules.push({selector:r.selectorText,css:r.style.cssText,source,ctx});if(r.cssRules)walk(r.cssRules,source,[...ctx,r.conditionText||'group']);}}
- for(const sh of document.styleSheets){try{walk(sh.cssRules,sh.href)}catch{}}
- return {viewport:innerWidth,doc:document.documentElement.scrollWidth,roots:roots.map(e=>({root:d(e),html:e.outerHTML.slice(0,14000),nodes:[...e.querySelectorAll('*')].slice(0,65).map(d)})),rules:rules.slice(0,160)};
-}"""
+CSS="@media (max-width:1024px){.page_faq .navbar:not(.bar){max-width:calc(100% - 2em);overflow:hidden;}.page_faq .navbar:not(.bar)>.ui-nav{min-width:0;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;}.page_faq .navbar:not(.bar)>.ui-nav>.item{flex:0 0 auto;white-space:nowrap;}.page_faq .navbar:not(.bar)>.ui-nav>.item .text{white-space:nowrap;}}"
+JS=r"""() => {const root=document.querySelector('.page_faq .navbar:not(.bar)'),nav=root?.querySelector('.ui-nav'); const r=e=>{let b=e.getBoundingClientRect();return {x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.width),h:Math.round(b.height),scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,overflow:getComputedStyle(e).overflowX}};return {root:r(root),nav:r(nav),items:[...nav.querySelectorAll('.item')].map(r),doc:document.documentElement.scrollWidth}}"""
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path="/usr/bin/google-chrome",headless=True,args=["--no-sandbox"])
- for route in ("faq","legal","youth"):
-  for w,h in ((390,844),(1440,900)):
-   page=browser.new_page(viewport={"width":w,"height":h})
-   page.goto("https://sunarodnici.rs/"+route,wait_until="domcontentloaded",timeout=20000)
-   page.wait_for_timeout(500)
-   page.evaluate("scrollTo(0,Math.min(1200,document.body.scrollHeight-innerHeight))")
-   page.wait_for_timeout(400)
-   data=page.evaluate(JS)
-   (OUT/f"{route}-{w}.json").write_text(json.dumps(data,ensure_ascii=False,indent=2))
-   page.screenshot(path=str(OUT/f"{route}-{w}.png"))
-   print("NAV "+json.dumps({"route":route,"width":w,**data},ensure_ascii=False),flush=True)
-   page.close()
+ for w,h in ((320,640),(390,844),(768,1024),(1024,768),(1440,900)):
+  page=browser.new_page(viewport={"width":w,"height":h},has_touch=w<=1024)
+  page.goto("https://sunarodnici.rs/faq",wait_until="domcontentloaded",timeout=20000)
+  page.wait_for_timeout(500)
+  page.evaluate("scrollTo(0,1200)")
+  page.wait_for_timeout(500)
+  before=page.evaluate(JS)
+  page.add_style_tag(content=CSS)
+  after=page.evaluate(JS)
+  page.screenshot(path=str(OUT/f"faq-nav-{w}.png"))
+  nav=page.locator(".page_faq .navbar:not(.bar)>.ui-nav")
+  nav.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
+  scrolled=nav.evaluate("(e)=>e.scrollLeft")
+  nav.locator(".item").last.click(timeout=5000)
+  page.wait_for_timeout(1200)
+  dest=page.locator("#faq5").evaluate("(e)=>Math.round(e.getBoundingClientRect().top)")
+  print("NAVFIX "+json.dumps({"width":w,"before":before,"after":after,"scrollLeft":scrolled,"lastTargetY":dest,"url":page.url},ensure_ascii=False),flush=True)
+  page.close()
  browser.close()
+(OUT/"prototype.css").write_text(CSS)
