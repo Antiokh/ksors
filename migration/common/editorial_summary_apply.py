@@ -5,7 +5,7 @@ from migration.common.storage import Directus
 from migration.common.recovered_image_apply import single_request
 from migration.common.duplicate_supplement import Content
 from migration.common.editorial_source import Media
-from migration.common.editorial_summary import body_patch, prose
+from migration.common.editorial_summary import body_patch, prose, reviewed_patch
 
 OP="summary_apply"
 AUDIT={"updated_at","user_updated"}
@@ -40,8 +40,11 @@ def validate_row(row,plan,evidence):
     require(set(patch) in ({"leader_text","announce_text"},{"leader_text","announce_text","text"}) and patch["leader_text"]==patch["announce_text"]==plan["summary"] and plan["patch"]=={"leader_text":plan["summary"],"announce_text":plan["summary"]},"editorial_patch_scope")
     op=plan.get("body_operation","summary_only")
     require(op==row["operation"],"editorial_operation_mismatch")
-    new=body_patch(before,evidence["comparison"]["source_visible"],op)
-    require(new==patch.get("text",before.get("text") or "") and ("text" in patch)==(op!="summary_only"),"editorial_body_patch_mismatch")
+    if plan.get("review")=="reviewed_ready_for_preview":
+        require(reviewed_patch(before,plan,evidence)==(patch,op),"editorial_reviewed_patch_mismatch")
+    else:
+        new=body_patch(before,evidence["comparison"]["source_visible"],op)
+        require(new==patch.get("text",before.get("text") or "") and ("text" in patch)==(op!="summary_only"),"editorial_body_patch_mismatch")
     require(sorted(k for k,v in patch.items() if before.get(k)!=v)==row["changed_fields"],"editorial_changed_fields_mismatch")
     return row
 
@@ -64,7 +67,7 @@ def apply(ctx,spec,report):
     state=ctx.state["stages"]["0160"]
     prev=approved(state,spec)
     proof,_=ctx.private.read(prev["path"],prev["sha"])
-    require(proof["stage"]=="0160" and proof["mode"]=="preview" and proof["status"]=="ok" and proof["directus_write"] is False and proof["checks"]=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"} and proof["scope_count"]==prev["count"]==48 and proof["counts"]==prev["counts"] and proof["body_restoration_ids"]==prev["body_restoration_ids"],"invalid_editorial_preview")
+    require(proof["stage"]=="0160" and proof["mode"]=="preview" and proof["status"]=="ok" and proof["directus_write"] is False and proof["checks"]=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"} and proof["scope_count"]==prev["count"] and 1<=prev["count"]<=100 and (proof.get("reviewed_batch") is True or prev["count"]==48) and proof["counts"]==prev["counts"] and proof["body_restoration_ids"]==prev["body_restoration_ids"],"invalid_editorial_preview")
     source,_=ctx.private.read(proof["source_comparison"]["path"],proof["source_comparison"]["sha"])
     require(proof["source_comparison"]==pin(state["source_comparison"]) and source["status"]=="ok" and source["directus_write"] is False,"editorial_source_binding")
     plans={}
@@ -88,8 +91,10 @@ def apply(ctx,spec,report):
             require(row["plan"]==pp and row["source_journal"]==sp,"editorial_plan_journal_binding")
             rows.append(validate_row(row,item,evidence))
     ids=[row["id"] for row in rows]
-    require(len(ids)==len(set(ids))==len(plans)==48 and sorted(ids)==proof["ready_ids"] and not set(ids)&set(source["protected_ids"]+source["deferred_duplicate_ids"]),"editorial_apply_scope")
+    require(len(ids)==len(set(ids))==len(plans)==prev["count"] and sorted(ids)==proof["ready_ids"] and not set(ids)&set(source["protected_ids"]+source["deferred_duplicate_ids"]),"editorial_apply_scope")
     require([r["id"] for r in rows if "text" in r["patch"]]==prev["body_restoration_ids"],"editorial_restoration_scope")
+    if proof.get("reviewed_batch") is True:
+        require(proof["counts"]=={"summary_only":len(ids)} and not prev["body_restoration_ids"] and sorted(ids)==state["summary_drafts"]["active_reviewed_batch"]["ids"] and not set(ids).intersection(state["summary_drafts"]["applied_ids"]) and all(x[0].get("review")=="reviewed_ready_for_preview" for x in plans.values()),"editorial_reviewed_scope")
     api=Directus(ctx.url,ctx.token)
     rels=relation_rows(api)
     article_fields="id,status,title,alias,date,updated_at,image,hidden,legacy_urls"
