@@ -1,0 +1,118 @@
+"""Exact CMS-only legal HTML cleanup. No legal content, routes or status changes."""
+import re
+from html.parser import HTMLParser
+from migration.common.runtime import Private, require, request, HEX40
+from migration.common.storage import Directus
+
+IDS = set(range(37, 44))
+PAGES = {5, 12, 13, 14}
+PARENT = {37:5, 38:13, 39:14, 40:14, 41:14, 42:14, 43:14}
+PAGE_FIELDS = "id,status,sort,title,alias,text,meta_title,meta_text,meta_image,contents"
+BLOCK_FIELDS = "id,status,sort,codename,title,text,image,button_title,button_link,alias,show_in_contents,page_id"
+PLAN_PATH = "migration/decisions/0160-legal-html-plan-20261209.json"
+MAIL_FIX = {"mailto:-dsrpnis@mail.ru":"mailto:dsrpnis@mail.ru",
+            "mailto:-akvamarin3@mail.ru":"mailto:akvamarin3@mail.ru"}
+
+class Content(HTMLParser):
+    def __init__(self, value):
+        super().__init__(convert_charrefs=True)
+        self.parts, self.links, self.tags = [], [], []
+        self.feed(value)
+        self.close()
+    def handle_data(self, data):
+        self.parts.append(data)
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, attrs))
+        if tag == "a":
+            self.links.append(dict(attrs).get("href"))
+    def visible(self):
+        return re.sub(r"\s+", "", "".join(self.parts))
+
+def check_row(row):
+    before, after = row["before"], row["after"]
+    i = row["id"]
+    require(i in IDS and before["id"] == after["id"] == i and before["page_id"] == PARENT[i] and before["status"] == "published", "legal_row_scope")
+    require(before.keys() == after.keys() and all(before[k] == after[k] for k in before if k != "text"), "legal_nontext_change")
+    a, b = Content(before["text"]), Content(after["text"])
+    require(a.visible() == b.visible() and bool(b.visible()), "legal_visible_text_drift")
+    require(b.links == [MAIL_FIX.get(x,x) if i==37 else x for x in a.links], "legal_link_drift")
+    require(not any(tag in ("div","span","script","iframe","style","form") or any(k.startswith("on") or k=="class" or k=="id" or (k=="style" and (i!=38 or v!="padding-left: 40px;")) for k,v in attrs) for tag,attrs in b.tags), "legal_legacy_markup_remaining")
+    require(before["text"] != after["text"], "legal_empty_patch")
+
+def load_plan(ctx, spec):
+    pin = spec["plan"]
+    require(set(pin)=={"path","sha"} and pin["path"]==PLAN_PATH and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
+    plan, _ = ctx.private.read(pin["path"], pin["sha"])
+    require(plan["kind"]=="legal_html_cleanup_exact_v1" and len(plan["rows"])==7 and {r["id"] for r in plan["rows"]}==IDS and {r["id"] for r in plan["pages"]}==PAGES, "legal_plan_scope")
+    for row in plan["rows"]:
+        check_row(row)
+    return plan
+
+def inventory(api):
+    pages = api.many("/items/page", PAGE_FIELDS)
+    blocks = api.many("/items/page_content", BLOCK_FIELDS)
+    return {"pages":pages,"blocks":blocks}
+
+def scoped(data):
+    return {"pages":[p for p in data["pages"] if p["id"] in PAGES],
+            "blocks":[b for b in data["blocks"] if b["page_id"] in PAGES]}
+
+def validate(data, plan):
+    pages = {r["id"]:r for r in data["pages"]}
+    blocks = {r["id"]:r for r in data["blocks"]}
+    require(all(pages.get(p["id"])==p for p in plan["pages"]), "legal_page_drift")
+    require(all(blocks.get(r["id"])==r["before"] for r in plan["rows"]), "legal_block_drift")
+    require({b["id"] for b in scoped(data)["blocks"]}=={15,16,17,37,38,39,40,41,42,43}, "legal_content_scope_drift")
+
+def run(ctx,spec,report):
+    op=spec.get("operation")
+    common={"stage","mode","state_sha","operation","plan"}
+    require((op=="legal_html_preview" and ctx.mode=="preview" and set(spec)==common) or (op=="legal_html_apply" and ctx.mode=="apply" and set(spec)==common|{"preview","approval"}), "legal_invalid_request")
+    plan=load_plan(ctx,spec)
+    api=Directus(ctx.url,ctx.token)
+    data=inventory(api)
+    backup=scoped(data)
+    # Remote, create-only and read back before any production mutation, even
+    # when the runner uses buffered evidence for other journals.
+    remote=Private(ctx.private.token)
+    backup_path=ctx.root+"/live-backup.json"
+    # BufferedPrivate.flush verifies the complete run tree. Store this durable
+    # backup outside the run root; its exact SHA is included in the report.
+    backup_path="migration/backups/0160/legal-"+ctx.root.split("/")[-1]+".json"
+    backup_sha=remote.write(backup_path,backup)
+    report.update(operation=op,plan=spec["plan"],backup={"path":backup_path,"sha":backup_sha},scope_count=7,results=[],blocks_modified=0,articles_modified=0,pages_modified=0,files_uploaded=0,file_records_deleted=0)
+    validate(data,plan)
+    rows=[{"id":r["id"],"before_bytes":len(r["before"]["text"].encode()),"after_bytes":len(r["after"]["text"].encode()),"visible_text_equal":True,"link_check":"ok","state":"preview_verified"} for r in plan["rows"]]
+    report["results"]=rows
+    if ctx.mode=="preview":
+        ctx.private.write(ctx.root+"/journals/exact-plan.json",{"plan":spec["plan"],"rows":plan["rows"],"backup":report["backup"]})
+        report["exact_preview_verified"]=True
+        return True
+    prev=spec["preview"]
+    require(set(prev)=={"path","sha"} and re.fullmatch(r"migration/runs/0160/0160-legal-html-preview-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json",prev["path"]) and HEX40.fullmatch(prev["sha"]), "legal_preview_pin")
+    proof,_=ctx.private.read(prev["path"],prev["sha"])
+    require(proof.get("status")=="ok" and proof.get("operation")=="legal_html_preview" and proof.get("directus_write") is False and proof.get("plan")==spec["plan"] and proof.get("exact_preview_verified") is True and proof.get("checks")=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"}, "legal_preview_not_verified")
+    require(spec["approval"]=={"actor":"Anton Nazarov","preview_sha":prev["sha"],"plan_sha":spec["plan"]["sha"]}, "legal_exact_approval_missing")
+    old,_=ctx.private.read(proof["backup"]["path"],proof["backup"]["sha"])
+    require(old==backup,"legal_backup_drift")
+    guard="migration/guards/0160/legal-html-"+prev["sha"]+".json"
+    ctx.private.write(guard,{"preview":prev,"approval":spec["approval"],"backup":report["backup"],"run_root":ctx.root})
+    report["guard"]=guard
+    expected={r["id"]:r for r in data["blocks"]}
+    for row, result in zip(plan["rows"], rows):
+        i=row["id"]
+        require(api.get("/items/page_content/"+str(i),{"fields":BLOCK_FIELDS})==row["before"],"legal_prepatch_drift")
+        ctx.private.write(ctx.root+"/journals/intent-"+str(i)+".json",row)
+        report["directus_write"]=True
+        result["state"]="patch_attempted"
+        request(ctx.url+"/items/page_content/"+str(i),ctx.token,body={"text":row["after"]["text"]},method="PATCH")
+        actual=api.get("/items/page_content/"+str(i),{"fields":BLOCK_FIELDS})
+        require(actual==row["after"],"legal_patch_readback")
+        expected[i]=actual
+        ctx.private.write(ctx.root+"/journals/verified-"+str(i)+".json",actual)
+        result["state"]="verified"
+        report["blocks_modified"]+=1
+    final=inventory(api)
+    require(final["pages"]==data["pages"] and {r["id"]:r for r in final["blocks"]}==expected,"legal_global_readback")
+    report["global_readback_completed"]=True
+    return True
