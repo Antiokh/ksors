@@ -13,6 +13,32 @@ PLAN_PATH = "migration/decisions/0160-legal-html-plan-20261209.json"
 DESIGN_PATH = "migration/decisions/0160-legal-design-plan-20261209.json"
 REGISTRATION_PATH = "migration/decisions/0160-registration-centered-plan-20261209.json"
 REGISTRATION_CSS = ".page_registration > .page-block {box-sizing:border-box;max-width:1200px;margin-inline:auto;padding-inline:clamp(8px,2vw,24px);}.page_registration > .page-block > .inner:has(> .aside:empty) {grid-template-columns:minmax(0,1fr);}.page_registration > .page-block > .inner > .main {min-width:0;}.page_registration > .page-block > .inner > .main > .text p {max-width:100%;}"
+MANUAL_PATH = "migration/decisions/0160-manual-page-layout-plan-20261209.json"
+MANUAL_ROUTES = {18:("youth",11),37:("legal",5),38:("registration",13),39:("faq",14)}
+
+def manual_css(route):
+    p = ".page_" + route
+    t = p + " .page-block:has(> .inner > .aside:empty)"
+    direct = p + ">.page-block:has(> .inner > .aside:empty)"
+    return (
+        t+"{box-sizing:border-box;width:100%;max-width:1200px;margin-inline:auto;}"
+        +t+">.inner{grid-template-columns:minmax(0,1fr);}"
+        +t+">.inner>.aside:empty{display:none;}"
+        +t+">.inner>.main{min-width:0;}"
+        +direct+"{padding-inline:clamp(16px,3vw,48px);}"
+        +direct+"+.page-block:has(> .inner > .aside:empty){margin-top:clamp(24px,3vw,48px);}"
+        +t+">.inner>.main>.text p{max-width:100%;}"
+    )
+
+def check_manual(row):
+    before, after = row["before"], row["after"]
+    i = row["id"]
+    require(i in MANUAL_ROUTES, "manual_layout_id")
+    route, page = MANUAL_ROUTES[i]
+    require(before["id"]==after["id"]==i and before["page_id"]==page and before["status"]=="published" and before["image"] is None, "manual_layout_scope")
+    require(before.keys()==after.keys() and all(before[k]==after[k] for k in before if k!="text"), "manual_layout_nontext_drift")
+    require("<style" not in before["text"].lower() and after["text"]=="<style>"+manual_css(route)+"</style>\n"+before["text"], "manual_layout_exact_css_drift")
+
 DESIGN_KIND = "legal_design_restore_exact_v1"
 DESIGN_COUNTS = {37:0,38:0,39:4,40:7,41:6,42:4,43:7}
 DESIGN_STYLES = {
@@ -66,8 +92,14 @@ def check_registration(row):
 
 def load_plan(ctx, spec):
     pin = spec["plan"]
-    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
+    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
     plan, _ = ctx.private.read(pin["path"], pin["sha"])
+    if pin["path"]==MANUAL_PATH:
+        require(plan["kind"]=="manual_page_layout_exact_v1" and len(plan["rows"])==4 and {r["id"] for r in plan["rows"]}==set(MANUAL_ROUTES) and {p["id"] for p in plan["pages"]}==PAGES|{11}, "manual_layout_plan_scope")
+        require(all(p["alias"]==route for route,page in MANUAL_ROUTES.values() for p in plan["pages"] if p["id"]==page), "manual_layout_route_drift")
+        for row in plan["rows"]:
+            check_manual(row)
+        return plan
     if pin["path"]==REGISTRATION_PATH:
         require(plan["kind"]=="registration_centered_exact_v1" and len(plan["rows"])==1 and {r["id"] for r in plan["pages"]}==PAGES, "registration_plan_scope")
         check_registration(plan["rows"][0])
@@ -82,16 +114,20 @@ def inventory(api):
     blocks = api.many("/items/page_content", BLOCK_FIELDS)
     return {"pages":pages,"blocks":blocks}
 
-def scoped(data):
-    return {"pages":[p for p in data["pages"] if p["id"] in PAGES],
-            "blocks":[b for b in data["blocks"] if b["page_id"] in PAGES]}
+def scoped(data, plan=None):
+    pages = PAGES|{11} if plan and plan["kind"]=="manual_page_layout_exact_v1" else PAGES
+    return {"pages":[p for p in data["pages"] if p["id"] in pages],
+            "blocks":[b for b in data["blocks"] if b["page_id"] in pages]}
 
 def validate(data, plan):
     pages = {r["id"]:r for r in data["pages"]}
     blocks = {r["id"]:r for r in data["blocks"]}
     require(all(pages.get(p["id"])==p for p in plan["pages"]), "legal_page_drift")
     require(all(blocks.get(r["id"])==r["before"] for r in plan["rows"]), "legal_block_drift")
-    require({b["id"] for b in scoped(data)["blocks"]}=={15,16,17,37,38,39,40,41,42,43}, "legal_content_scope_drift")
+    ids = {15,16,17,37,38,39,40,41,42,43}
+    if plan["kind"]=="manual_page_layout_exact_v1":
+        ids |= {18,19,20}
+    require({b["id"] for b in scoped(data,plan)["blocks"]}==ids, "legal_content_scope_drift")
 
 def run(ctx,spec,report):
     op=spec.get("operation")
@@ -100,7 +136,7 @@ def run(ctx,spec,report):
     plan=load_plan(ctx,spec)
     api=Directus(ctx.url,ctx.token)
     data=inventory(api)
-    backup=scoped(data)
+    backup=scoped(data,plan)
     # Remote, create-only and read back before any production mutation, even
     # when the runner uses buffered evidence for other journals.
     remote=Private(ctx.private.token)
