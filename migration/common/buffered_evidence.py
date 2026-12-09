@@ -7,7 +7,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
-from migration.common.runtime import Private, MigrationError, GH, request, require, safe_path, encode, blob_sha, HEX40
+from migration.common.runtime import Private, MigrationError, GH, request, require, safe_path, encode, blob_sha, HEX40, EDITORIAL_JOURNAL_MAX, editorial_journal
 
 class BufferedPrivate(Private):
     def __init__(self, token, root):
@@ -27,7 +27,7 @@ class BufferedPrivate(Private):
         require(path.startswith(self.root + "/"), "buffered_evidence_scope")
         require(path not in self.entries, "buffered_evidence_duplicate")
         raw = encode(obj)
-        require(len(raw) <= 700000, "private_report_too_large")
+        require(len(raw) <= (EDITORIAL_JOURNAL_MAX if editorial_journal(path) else 700000), "private_report_too_large")
         local = self.directory / path[len(self.root)+1:]
         local.parent.mkdir(parents=True, exist_ok=True)
         with local.open("xb") as f:

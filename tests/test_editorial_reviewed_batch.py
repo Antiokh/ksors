@@ -55,3 +55,16 @@ class ReviewedSummaryTests(unittest.TestCase):
         self.assertEqual(reviewed_patch(l,i,e,h),(i["patch"],"summary_only"))
         with self.assertRaises(MigrationError):
             reviewed_patch(l,i,e,{"caption_shortcode":{1:({"wp_id":2,"paths":1,"notes":[]},[{"id":uid,"path":"2023/05/b.jpg"}])}})
+
+    def test_merged_canonical_exact_snapshot(self):
+        l,i,e=self.build("<p>Объединенный текст.</p>","Другой исходник.","verified_merged_canonical")
+        i["merged_ids"]=[1,3]
+        e["comparison"]["classification"]="merged_content_preserve"
+        h={1:{"state":"canonical_content_verified","ids":[1,3],"canonical_after":dict(l)}}
+        self.assertEqual(reviewed_patch(l,i,e,None,h),(i["patch"],"summary_only"))
+        with self.assertRaises(MigrationError):
+            reviewed_patch(l,i,e)
+        with self.assertRaises(MigrationError):
+            reviewed_patch(dict(l,alias="changed"),i,e,None,h)
+        with self.assertRaises(MigrationError):
+            reviewed_patch(l,dict(i,merged_ids=[1,4]),e,None,h)

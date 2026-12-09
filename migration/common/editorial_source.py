@@ -6,7 +6,7 @@ import re
 import unicodedata
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, parse_qs
-from migration.common.runtime import require, HEX40, safe_path, encode
+from migration.common.runtime import require, HEX40, safe_path, encode, EDITORIAL_JOURNAL_MAX
 from migration.common.storage import Directus, Client, private_bytes, blob_sha, sha, FIELDS, StorageError
 from migration.common.duplicate_supplement import Content, ids_from
 from migration.pipeline import verify_proof
@@ -102,7 +102,9 @@ def raw_source(private, commit, pin):
 def write_batches(ctx, rows, prefix):
     batch=[]; count=0
     for row in rows:
-        require(len(encode({"rows":[row]}))<=650000,"editorial_row_too_large")
+        # Larger exact summary previews are isolated in single-row journals.
+        limit = EDITORIAL_JOURNAL_MAX if prefix=="summary-preview" else 650000
+        require(len(encode({"rows":[row]}))<=limit,"editorial_row_too_large")
         if batch and (len(batch)>=25 or len(encode({"rows":batch+[row]}))>650000):
             count+=1
             ctx.private.write(ctx.root+"/journals/"+prefix+"-"+str(count).zfill(2)+".json",{"rows":batch})

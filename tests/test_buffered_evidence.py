@@ -1,8 +1,10 @@
 import tempfile
+import base64
+import json
 import unittest
 from unittest.mock import patch
 from migration.common.buffered_evidence import BufferedPrivate
-from migration.common.runtime import MigrationError, blob_sha, encode
+from migration.common.runtime import MigrationError, blob_sha, encode, Private
 
 ROOT="migration/runs/0160/task/123-1"
 
@@ -88,3 +90,25 @@ class BufferedEvidenceTests(unittest.TestCase):
                 b.verify_published_commit("d"*40)
             published.assert_called_once_with("d"*40)
             sleep.assert_not_called()
+
+    def test_large_journal_roundtrip_and_scope(self):
+        b=BufferedPrivate("secret",ROOT)
+        obj={"rows":[{"text":"x"*1200000}]}
+        p=ROOT+"/journals/summary-preview-01.json"
+        digest=b.write(p,obj)
+        self.assertEqual(b.read(p,digest),(obj,digest))
+        with self.assertRaises(MigrationError):
+            b.write(ROOT+"/report.json",obj)
+        raw=encode(obj)
+        metadata={"encoding":"none","content":"","sha":digest,"size":len(raw)}
+        blob={"encoding":"base64","content":base64.b64encode(raw).decode(),"sha":digest,"size":len(raw)}
+        with patch("migration.common.runtime.request",side_effect=[metadata,blob]) as req:
+            self.assertEqual(Private("secret").read(p,digest),(obj,digest))
+            self.assertTrue(req.call_args_list[1].args[0].endswith("/git/blobs/"+digest))
+        with patch("migration.common.runtime.request",return_value=metadata) as req:
+            with self.assertRaises(MigrationError):
+                Private("secret").read("migration/state.json",digest)
+            self.assertEqual(req.call_count,1)
+        with patch("migration.common.runtime.request",side_effect=[metadata,dict(blob,content=base64.b64encode(b"x"*len(raw)).decode())]):
+            with self.assertRaises(MigrationError):
+                Private("secret").read(p,digest)

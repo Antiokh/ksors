@@ -10,6 +10,11 @@ REPO = "Antiokh/ksors-data"
 GH = "https://api.github.com/repos/" + REPO
 EXPECTED_URL = "https://sunarodnici.rs/data"
 HEX40 = re.compile(r"[0-9a-f]{40}")
+# Bounded large stage-0160 journals stay readable as ordinary JSON.
+EDITORIAL_JOURNAL_MAX = 2 * 1024 * 1024
+
+def editorial_journal(path):
+    return bool(re.fullmatch(r"migration/runs/0160/[^/]+/[^/]+/journals/[^/]+\.json", path))
 
 class MigrationError(Exception):
     pass
@@ -66,7 +71,14 @@ class Private:
             require(isinstance(expected_sha, str) and HEX40.fullmatch(expected_sha), "invalid_expected_sha")
         obj = request(GH + "/contents/" + safe_path(path) + "?ref=main", self.token, github=True)
         try:
-            raw = base64.b64decode(obj["content"])
+            if obj.get("encoding") == "none" and obj.get("content") == "":
+                require(editorial_journal(path) and 1024*1024 < obj.get("size", 0) <= EDITORIAL_JOURNAL_MAX and HEX40.fullmatch(obj.get("sha", "")) and (expected_sha is None or expected_sha == obj["sha"]), "large_evidence_scope")
+                blob = request(GH + "/git/blobs/" + obj["sha"], self.token, github=True)
+                require(blob.get("sha") == obj["sha"] and blob.get("encoding") == "base64" and blob.get("size") == obj["size"], "large_evidence_metadata_mismatch")
+                raw = base64.b64decode(blob["content"])
+                require(len(raw) == obj["size"], "large_evidence_size_mismatch")
+            else:
+                raw = base64.b64decode(obj["content"])
             sha = blob_sha(raw)
             require(obj.get("sha") == sha and (expected_sha is None or sha == expected_sha), "private_blob_sha_mismatch")
             return json.loads(raw), sha
