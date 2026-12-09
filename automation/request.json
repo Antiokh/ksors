@@ -1,6 +1,6 @@
 {
-  "id": "0170-native-alias-preview-20261209",
+  "id": "0170-native-alias-apply-20261209",
   "stage": "0170",
-  "mode": "preview",
-  "spec_sha": "0bebf088f131ce483c6807d4b741aeeb48ac5007"
+  "mode": "apply",
+  "spec_sha": "142cdd11589e21381ad99ac4747568f4133f739f"
 }
