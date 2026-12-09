@@ -24,20 +24,21 @@ class BufferedEvidenceTests(unittest.TestCase):
         b=BufferedPrivate("secret",ROOT)
         b.write(ROOT+"/report.json",{"status":"ok"})
         b.write(ROOT+"/journals/a.json",{"id":1})
-        responses=[{"object":{"sha":"a"*40}},{"tree":{"sha":"b"*40}},{"sha":"c"*40},{"sha":"d"*40},{}]
+        responses=[{"object":{"sha":"a"*40}},{"tree":{"sha":"b"*40}},{"sha":"c"*40},{"sha":"d"*40},{"object":{"sha":"d"*40}}]
         with patch.object(b,"published",side_effect=[False,True]),patch.object(b,"remote",side_effect=responses) as remote:
             b.flush()
             self.assertEqual(remote.call_count,5)
             self.assertEqual(remote.call_args_list[-1].args,("/git/refs/heads/main",{"sha":"d"*40,"force":False},"PATCH"))
             tree=remote.call_args_list[2].args[1]["tree"]
             self.assertEqual(len(tree),2)
+            self.assertEqual(b.published.call_args_list[-1].args, ("d"*40,))
 
     def test_ref_conflict_rebases_only_evidence(self):
         b=BufferedPrivate("secret",ROOT)
         b.write(ROOT+"/report.json",{"status":"failed"})
         def seq(h):
             return [{"object":{"sha":h*40}},{"tree":{"sha":"b"*40}},{"sha":"c"*40},{"sha":"d"*40}]
-        with patch.object(b,"published",side_effect=[False,False,True]),patch.object(b,"remote",side_effect=seq("a")+[MigrationError("http_409")]+seq("e")+[{}]) as remote,patch("migration.common.buffered_evidence.time.sleep"):
+        with patch.object(b,"published",side_effect=[False,False,True]),patch.object(b,"remote",side_effect=seq("a")+[MigrationError("http_409")]+seq("e")+[{"object":{"sha":"d"*40}}]) as remote,patch("migration.common.buffered_evidence.time.sleep"):
             b.flush()
             self.assertEqual(remote.call_count,10)
             self.assertEqual(remote.call_args_list[8].args[1]["parents"],["e"*40])
@@ -51,3 +52,39 @@ class BufferedEvidenceTests(unittest.TestCase):
         with patch.object(b,"remote",return_value=[{"path":p,"type":"file","sha":"a"*40}]):
             with self.assertRaises(MigrationError):
                 b.published()
+
+    def test_delayed_commit_visibility_never_republishes(self):
+        b=BufferedPrivate("secret",ROOT)
+        b.write(ROOT+"/report.json",{"status":"ok"})
+        responses=[{"object":{"sha":"a"*40}},{"tree":{"sha":"b"*40}},{"sha":"c"*40},{"sha":"d"*40},{"object":{"sha":"d"*40}}]
+        with patch.object(b,"published",side_effect=[False,False,MigrationError("http_404"),True]) as published,patch.object(b,"remote",side_effect=responses) as remote,patch("migration.common.buffered_evidence.time.sleep") as sleep:
+            b.flush()
+            self.assertEqual(remote.call_count,5)
+            self.assertEqual([c.args for c in published.call_args_list],[(),("d"*40,),("d"*40,),("d"*40,)])
+            self.assertEqual([c.args for c in sleep.call_args_list],[(1,),(2,)])
+
+    def test_pinned_recursive_read(self):
+        b=BufferedPrivate("secret",ROOT)
+        p=ROOT+"/journals/a.json"
+        digest=b.write(p,{"id":1})
+        ref="d"*40
+        with patch.object(b,"remote",side_effect=[[{"path":ROOT+"/journals","type":"dir"}],[{"path":p,"type":"file","sha":digest}]]) as remote:
+            self.assertTrue(b.published(ref))
+            self.assertEqual([c.args[0] for c in remote.call_args_list],["/contents/"+ROOT+"?ref="+ref,"/contents/"+ROOT+"/journals?ref="+ref])
+
+    def test_commit_visibility_exhausted_no_republish(self):
+        b=BufferedPrivate("secret",ROOT)
+        b.write(ROOT+"/report.json",{"status":"ok"})
+        responses=[{"object":{"sha":"a"*40}},{"tree":{"sha":"b"*40}},{"sha":"c"*40},{"sha":"d"*40},{"object":{"sha":"d"*40}}]
+        with patch.object(b,"published",side_effect=[False]*6),patch.object(b,"remote",side_effect=responses) as remote,patch("migration.common.buffered_evidence.time.sleep"):
+            with self.assertRaisesRegex(MigrationError,"final_evidence_missing"):
+                b.flush()
+            self.assertEqual(remote.call_count,5)
+
+    def test_conflicting_commit_evidence_fails_without_retry(self):
+        b=BufferedPrivate("secret",ROOT)
+        with patch.object(b,"published",side_effect=MigrationError("published_evidence_conflict")) as published,patch("migration.common.buffered_evidence.time.sleep") as sleep:
+            with self.assertRaisesRegex(MigrationError,"published_evidence_conflict"):
+                b.verify_published_commit("d"*40)
+            published.assert_called_once_with("d"*40)
+            sleep.assert_not_called()

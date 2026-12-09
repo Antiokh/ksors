@@ -48,10 +48,11 @@ class BufferedPrivate(Private):
     def remote(self, suffix, body=None, method=None):
         return request(GH + suffix, self.token, github=True, body=body, method=method)
 
-    def published(self):
-        """Return False only for an absent run root; an existing root must match exactly."""
+    def published(self, ref="main"):
+        """Verify the exact evidence tree at a fixed ref; False means an absent root."""
+        require(ref == "main" or HEX40.fullmatch(ref), "invalid_evidence_ref")
         try:
-            rows = self.remote("/contents/" + self.root + "?ref=main")
+            rows = self.remote("/contents/" + self.root + "?ref=" + ref)
         except MigrationError as exc:
             if str(exc) == "http_404":
                 return False
@@ -63,13 +64,27 @@ class BufferedPrivate(Private):
                 path=item["path"]
                 require(path.startswith(self.root+"/"), "published_evidence_scope")
                 if item["type"]=="dir":
-                    walk(self.remote("/contents/"+safe_path(path)+"?ref=main"))
+                    walk(self.remote("/contents/"+safe_path(path)+"?ref="+ref))
                 else:
                     require(item["type"]=="file", "published_evidence_not_file")
                     seen[path]=item["sha"]
         walk(rows)
         require(seen=={p:d for p,(_,d) in self.entries.items()}, "published_evidence_conflict")
         return True
+
+    def verify_published_commit(self, commit_sha):
+        """The ref update succeeded; retry only visibility reads at that immutable SHA."""
+        require(HEX40.fullmatch(commit_sha), "invalid_evidence_commit")
+        for attempt in range(5):
+            try:
+                if self.published(commit_sha):
+                    return
+            except MigrationError as exc:
+                if str(exc) != "http_404":
+                    raise
+            if attempt < 4:
+                time.sleep(2 ** attempt)
+        require(False, "final_evidence_missing")
 
     def flush(self):
         require(self.root+"/report.json" in self.entries, "missing_final_report")
@@ -91,12 +106,13 @@ class BufferedPrivate(Private):
             created=self.remote("/git/trees",{"base_tree":base,"tree":tree},"POST")
             commit=self.remote("/git/commits",{"message":"Record completed numbered migration run","tree":created["sha"],"parents":[head]},"POST")
             try:
-                self.remote("/git/refs/heads/main",{"sha":commit["sha"],"force":False},"PATCH")
+                updated=self.remote("/git/refs/heads/main",{"sha":commit["sha"],"force":False},"PATCH")
             except MigrationError as exc:
                 if str(exc) not in ("http_409","http_422") or attempt==3:
                     raise
                 time.sleep(1+attempt)
                 continue
-            require(self.published(),"final_evidence_missing")
+            require(updated.get("object",{}).get("sha")==commit["sha"], "evidence_ref_update_mismatch")
+            self.verify_published_commit(commit["sha"])
             return
         require(False,"evidence_publish_conflict")
