@@ -1,6 +1,6 @@
 {
-  "id": "0170-alias-exact-preview-20261209",
+  "id": "0170-alias-apply-20261209",
   "stage": "0170",
-  "mode": "preview",
-  "spec_sha": "be83c902b1e84ccb89af7d676cf275173f645827"
+  "mode": "apply",
+  "spec_sha": "7164118cc191ceb923fa87bd238c2720e18d28fe"
 }
