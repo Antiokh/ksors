@@ -13,8 +13,12 @@ with sync_playwright() as p:
   page.evaluate("scrollTo(0,1200)")
   page.wait_for_timeout(500)
   before=page.evaluate(JS)
-  page.add_style_tag(content=CSS)
+  assert page.locator(".page_faq .page-block style").first.evaluate("(e)=>e.textContent").find(CSS)>=0, "deployed CSS missing"
   after=page.evaluate(JS)
+  assert after["root"]["scrollWidth"] <= after["root"]["clientWidth"]+1, "root overflow"
+  assert after["doc"]==w, "document overflow"
+  if w<=1024:
+   assert after["nav"]["overflow"]=="auto", "scroll not enabled"
   page.screenshot(path=str(OUT/f"faq-nav-{w}.png"))
   nav=page.locator(".page_faq .navbar:not(.bar)>.ui-nav")
   nav.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
@@ -22,6 +26,8 @@ with sync_playwright() as p:
   nav.locator(".item").last.click(timeout=5000)
   page.wait_for_timeout(1200)
   dest=page.locator("#faq5").evaluate("(e)=>Math.round(e.getBoundingClientRect().top)")
+  assert page.url.endswith("#faq5"), "section navigation failed"
+  if w<=768: assert scrolled>0, "scroll failed"
   print("NAVFIX "+json.dumps({"width":w,"before":before,"after":after,"scrollLeft":scrolled,"lastTargetY":dest,"url":page.url},ensure_ascii=False),flush=True)
   page.close()
  browser.close()
