@@ -1,6 +1,6 @@
 {
-  "id": "0160-legal-html-preview-manual-layout-20261209",
+  "id": "0160-legal-html-apply-manual-layout-20261209",
   "stage": "0160",
-  "mode": "preview",
-  "spec_sha": "f86757d107dffe030e849e053e6cd5e5ad01e625"
+  "mode": "apply",
+  "spec_sha": "be17dcafba0832c02566292355e5ebd9be99b25e"
 }
