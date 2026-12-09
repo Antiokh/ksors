@@ -1,0 +1,28 @@
+name: Legal browser audit
+on:
+  push:
+    branches: [migration/legal-browser-audit]
+    paths: ['.github/workflows/legal-browser-audit.yml','tools/legal_browser_audit.py']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Playwright
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q playwright==1.51.0
+          test -x /usr/bin/google-chrome
+      - name: Read-only desktop and mobile browser audit
+        run: .venv/bin/python tools/legal_browser_audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legal-browser-audit
+          path: legal-audit/
+          retention-days: 30
