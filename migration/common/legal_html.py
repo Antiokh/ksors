@@ -50,6 +50,15 @@ def check_faq_nav(row):
     require(before["text"].startswith(prefix) and before["text"].count("<style>")==1 and before["text"].count("</style>")==1, "faq_nav_existing_style")
     require(after["text"]==before["text"].replace("</style>",FAQ_NAV_CSS+"</style>",1), "faq_nav_exact_css_drift")
 
+HOME_MEMORIAL_PATH = "migration/decisions/0160-home-memorial-plan-20261209.json"
+HOME_MEMORIAL_CSS = "@media (max-width:1024px) and (orientation:portrait), (max-width:480px){.page-index #memorial>.container>.inner{grid-template-columns:minmax(0,1fr);}.page-index #memorial>.container>.inner>.list{grid-template-columns:minmax(0,1fr);min-width:0;}.page-index #memorial .memorial-item,.page-index #memorial .wrapper{min-width:0;max-width:100%;}.page-index #memorial .memorial-item .title,.page-index #memorial .memorial-item .description{overflow-wrap:anywhere;}}"
+
+def check_home_memorial(row):
+    before, after = row["before"], row["after"]
+    require(row["id"]==before["id"]==after["id"]==6 and before["page_id"]==1 and before["status"]=="published" and before["codename"]=="legal" and before["image"] is None, "home_memorial_scope")
+    require(before.keys()==after.keys() and all(before[k]==after[k] for k in before if k!="text"), "home_memorial_nontext_drift")
+    require("<style" not in before["text"].lower() and after["text"]=="<style>"+HOME_MEMORIAL_CSS+"</style>\n"+before["text"], "home_memorial_exact_css_drift")
+
 DESIGN_KIND = "legal_design_restore_exact_v1"
 DESIGN_COUNTS = {37:0,38:0,39:4,40:7,41:6,42:4,43:7}
 DESIGN_STYLES = {
@@ -103,8 +112,12 @@ def check_registration(row):
 
 def load_plan(ctx, spec):
     pin = spec["plan"]
-    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH, FAQ_NAV_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
+    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH, FAQ_NAV_PATH, HOME_MEMORIAL_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
     plan, _ = ctx.private.read(pin["path"], pin["sha"])
+    if pin["path"]==HOME_MEMORIAL_PATH:
+        require(plan["kind"]=="home_memorial_exact_v1" and len(plan["rows"])==1 and len(plan["pages"])==1 and plan["pages"][0]["id"]==1 and plan["pages"][0]["alias"]=="/", "home_memorial_plan_scope")
+        check_home_memorial(plan["rows"][0])
+        return plan
     if pin["path"]==FAQ_NAV_PATH:
         require(plan["kind"]=="faq_nav_exact_v1" and len(plan["rows"])==1 and {p["id"] for p in plan["pages"]}==PAGES, "faq_nav_plan_scope")
         require(any(p["id"]==14 and p["alias"]=="faq" for p in plan["pages"]), "faq_nav_route_drift")
@@ -131,7 +144,7 @@ def inventory(api):
     return {"pages":pages,"blocks":blocks}
 
 def scoped(data, plan=None):
-    pages = PAGES|{11} if plan and plan["kind"]=="manual_page_layout_exact_v1" else PAGES
+    pages = {1} if plan and plan["kind"]=="home_memorial_exact_v1" else PAGES|{11} if plan and plan["kind"]=="manual_page_layout_exact_v1" else PAGES
     return {"pages":[p for p in data["pages"] if p["id"] in pages],
             "blocks":[b for b in data["blocks"] if b["page_id"] in pages]}
 
@@ -140,7 +153,7 @@ def validate(data, plan):
     blocks = {r["id"]:r for r in data["blocks"]}
     require(all(pages.get(p["id"])==p for p in plan["pages"]), "legal_page_drift")
     require(all(blocks.get(r["id"])==r["before"] for r in plan["rows"]), "legal_block_drift")
-    ids = {15,16,17,37,38,39,40,41,42,43}
+    ids = {2,3,4,5,6,10} if plan["kind"]=="home_memorial_exact_v1" else {15,16,17,37,38,39,40,41,42,43}
     if plan["kind"]=="manual_page_layout_exact_v1":
         ids |= {18,19,20}
     require({b["id"] for b in scoped(data,plan)["blocks"]}==ids, "legal_content_scope_drift")
