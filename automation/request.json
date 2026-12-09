@@ -1,6 +1,6 @@
 {
-  "id": "0160-summary-apply-20261209",
+  "id": "0160-summary-preview-02-partial-01-20261209",
   "stage": "0160",
-  "mode": "apply",
-  "spec_sha": "686f1330517b1ab0f1655b7dca672df0020b268a"
+  "mode": "preview",
+  "spec_sha": "19fe535087f46335cc40578a2330995a412884c5"
 }
