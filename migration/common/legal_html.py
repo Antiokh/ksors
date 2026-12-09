@@ -39,6 +39,17 @@ def check_manual(row):
     require(before.keys()==after.keys() and all(before[k]==after[k] for k in before if k!="text"), "manual_layout_nontext_drift")
     require("<style" not in before["text"].lower() and after["text"]=="<style>"+manual_css(route)+"</style>\n"+before["text"], "manual_layout_exact_css_drift")
 
+FAQ_NAV_PATH = "migration/decisions/0160-faq-nav-plan-20261209.json"
+FAQ_NAV_CSS = "@media (max-width:1024px){.page_faq .navbar:not(.bar){max-width:calc(100% - 2em);overflow:hidden;}.page_faq .navbar:not(.bar)>.ui-nav{min-width:0;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;}.page_faq .navbar:not(.bar)>.ui-nav>.item{flex:0 0 auto;white-space:nowrap;}.page_faq .navbar:not(.bar)>.ui-nav>.item .text{white-space:nowrap;}}"
+
+def check_faq_nav(row):
+    before, after = row["before"], row["after"]
+    require(row["id"]==before["id"]==after["id"]==39 and before["page_id"]==14 and before["status"]=="published" and before["image"] is None and before["alias"]=="faq1", "faq_nav_scope")
+    require(before.keys()==after.keys() and all(before[k]==after[k] for k in before if k!="text"), "faq_nav_nontext_drift")
+    prefix = "<style>"+manual_css("faq")+"</style>"
+    require(before["text"].startswith(prefix) and before["text"].count("<style>")==1 and before["text"].count("</style>")==1, "faq_nav_existing_style")
+    require(after["text"]==before["text"].replace("</style>",FAQ_NAV_CSS+"</style>",1), "faq_nav_exact_css_drift")
+
 DESIGN_KIND = "legal_design_restore_exact_v1"
 DESIGN_COUNTS = {37:0,38:0,39:4,40:7,41:6,42:4,43:7}
 DESIGN_STYLES = {
@@ -92,8 +103,13 @@ def check_registration(row):
 
 def load_plan(ctx, spec):
     pin = spec["plan"]
-    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
+    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH, FAQ_NAV_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
     plan, _ = ctx.private.read(pin["path"], pin["sha"])
+    if pin["path"]==FAQ_NAV_PATH:
+        require(plan["kind"]=="faq_nav_exact_v1" and len(plan["rows"])==1 and {p["id"] for p in plan["pages"]}==PAGES, "faq_nav_plan_scope")
+        require(any(p["id"]==14 and p["alias"]=="faq" for p in plan["pages"]), "faq_nav_route_drift")
+        check_faq_nav(plan["rows"][0])
+        return plan
     if pin["path"]==MANUAL_PATH:
         require(plan["kind"]=="manual_page_layout_exact_v1" and len(plan["rows"])==4 and {r["id"] for r in plan["rows"]}==set(MANUAL_ROUTES) and {p["id"] for p in plan["pages"]}==PAGES|{11}, "manual_layout_plan_scope")
         require(all(p["alias"]==route for route,page in MANUAL_ROUTES.values() for p in plan["pages"] if p["id"]==page), "manual_layout_route_drift")
