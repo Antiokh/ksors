@@ -1,6 +1,6 @@
 # Legacy URL redirects — sunarodnici.rs
 
-**Generated 2026-12-09:** 927 unique historical paths, from verified Directus readback of 486 alias changes. Each anchored rule accepts the old path with or without a trailing slash; query parameters are preserved. Only public URL mappings are included. No credentials or database data.
+**Generated 2026-12-09:** 935 unique historical paths: 927 article paths from verified Directus readback of 486 alias changes, plus 8 successor section/archive paths identified from historical and current indexed content. Each anchored rule accepts the old path with or without a trailing slash; query parameters are preserved. Only public URL mappings are included. Section successors are not verified live HTTP responses; validate all eight with 302 before promoting to 301. No credentials or database data.
 
 ## Why
 Nuxt should remain the primary route resolver. Only after a genuine HTTP 404 from Nuxt should Nginx look up a legacy redirect. A current route must never be shadowed by an obsolete mapping. Unknown URLs must remain HTTP 404; do not redirect everything to the homepage.
@@ -53,4 +53,7 @@ After successful production checks replace the include with [legacy-redirects-30
 - https://nginx.org/en/docs/http/ngx_http_core_module.html#error_page
 - https://nginx.org/en/docs/http/ngx_http_rewrite_module.html#rewrite
 
-Production deployment and full public HTTP verification remain outstanding. The 927 rules were checked against the verified final Directus export.
+Production deployment and full public HTTP verification remain outstanding. The 927 article rules were checked against the verified final Directus export. Eight additional section successors are documented in [section-successors.csv](section-successors.csv). No redirects are inferred from tags, missing media, unavailable draft articles, or ambiguous ownership.
+
+## Section successor checks
+The old Cyrillic URL paths use literal UTF-8 in nginx rewrite regexes (nginx matches the normalized URI); test percent-encoded and decoded links with and without a trailing slash. Test filter destinations and query parameters before permanent redirects. The category filter query is set in the destination and nginx appends existing query arguments. If an incoming `category` conflicts, explicitly decide how to handle it during production testing. Existing Directus mappings are unchanged. No change to the application or database is required for these section successors.
