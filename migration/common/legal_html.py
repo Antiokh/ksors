@@ -10,6 +10,16 @@ PARENT = {37:5, 38:13, 39:14, 40:14, 41:14, 42:14, 43:14}
 PAGE_FIELDS = "id,status,sort,title,alias,text,meta_title,meta_text,meta_image,contents"
 BLOCK_FIELDS = "id,status,sort,codename,title,text,image,button_title,button_link,alias,show_in_contents,page_id"
 PLAN_PATH = "migration/decisions/0160-legal-html-plan-20261209.json"
+DESIGN_PATH = "migration/decisions/0160-legal-design-plan-20261209.json"
+DESIGN_KIND = "legal_design_restore_exact_v1"
+DESIGN_COUNTS = {37:0,38:0,39:4,40:7,41:6,42:4,43:7}
+DESIGN_STYLES = {
+    "background-color:#e9eff6;color:#0b1a2a;border-radius:0.5em;padding:clamp(1em,3vw,2em);overflow-wrap:anywhere;",
+    "background-color:#fff;color:#0b1a2a;border-radius:0.5em;padding:clamp(1em,3vw,2em);margin:0.5em;overflow-wrap:anywhere;",
+    "background-color:#e9eff6;color:#0b1a2a;border-radius:0.5em;margin:0 0 0.75em;padding:1em;",
+    "cursor:pointer;font-family:Geologica,sans-serif;font-weight:500;line-height:1.35;color:#0b1a2a;",
+    "margin-top:1em;line-height:1.45;",
+}
 MAIL_FIX = {"mailto:-dsrpnis@mail.ru":"mailto:dsrpnis@mail.ru",
             "mailto:-akvamarin3@mail.ru":"mailto:akvamarin3@mail.ru"}
 
@@ -28,7 +38,7 @@ class Content(HTMLParser):
     def visible(self):
         return re.sub(r"\s+", "", "".join(self.parts))
 
-def check_row(row):
+def check_row(row, design=False):
     before, after = row["before"], row["after"]
     i = row["id"]
     require(i in IDS and before["id"] == after["id"] == i and before["page_id"] == PARENT[i] and before["status"] == "published", "legal_row_scope")
@@ -36,16 +46,23 @@ def check_row(row):
     a, b = Content(before["text"]), Content(after["text"])
     require(a.visible() == b.visible() and bool(b.visible()), "legal_visible_text_drift")
     require(b.links == [MAIL_FIX.get(x,x) if i==37 else x for x in a.links], "legal_link_drift")
-    require(not any(tag in ("div","span","script","iframe","style","form") or any(k.startswith("on") or k=="class" or k=="id" or (k=="style" and (i!=38 or v!="padding-left: 40px;")) for k,v in attrs) for tag,attrs in b.tags), "legal_legacy_markup_remaining")
+    if design:
+        require(b.links == a.links, "legal_design_link_drift")
+        allowed = {"div","details","summary","p","h2","h3","h4","strong","em","b","i","a","br","hr","ul","ol","li","u","s","blockquote"}
+        require(all(tag in allowed and all(k in ("href","target","rel","title","style","start","type") and (k!="style" or v in DESIGN_STYLES or (i==38 and v=="padding-left: 40px;")) for k,v in attrs) for tag,attrs in b.tags), "legal_design_unexpected_markup")
+        require(sum(t=="details" for t,_ in b.tags)==sum(t=="summary" for t,_ in b.tags)==DESIGN_COUNTS[i], "legal_design_accordion_count")
+        require(b.tags[0][0]=="div" and dict(b.tags[0][1]).get("style") in DESIGN_STYLES, "legal_design_card_missing")
+    else:
+        require(not any(tag in ("div","span","script","iframe","style","form") or any(k.startswith("on") or k=="class" or k=="id" or (k=="style" and (i!=38 or v!="padding-left: 40px;")) for k,v in attrs) for tag,attrs in b.tags), "legal_legacy_markup_remaining")
     require(before["text"] != after["text"], "legal_empty_patch")
 
 def load_plan(ctx, spec):
     pin = spec["plan"]
-    require(set(pin)=={"path","sha"} and pin["path"]==PLAN_PATH and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
+    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
     plan, _ = ctx.private.read(pin["path"], pin["sha"])
-    require(plan["kind"]=="legal_html_cleanup_exact_v1" and len(plan["rows"])==7 and {r["id"] for r in plan["rows"]}==IDS and {r["id"] for r in plan["pages"]}==PAGES, "legal_plan_scope")
+    require(plan["kind"]==("legal_html_cleanup_exact_v1" if pin["path"]==PLAN_PATH else DESIGN_KIND) and len(plan["rows"])==7 and {r["id"] for r in plan["rows"]}==IDS and {r["id"] for r in plan["pages"]}==PAGES, "legal_plan_scope")
     for row in plan["rows"]:
-        check_row(row)
+        check_row(row, design=pin["path"]==DESIGN_PATH)
     return plan
 
 def inventory(api):
