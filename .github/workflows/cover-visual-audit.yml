@@ -1,0 +1,25 @@
+name: Cover visual audit
+on:
+  push:
+    branches: ['migration/0160-cover-visual-audit']
+    paths: ['audit/cover-input.json', 'audit/cover-visual.py', '.github/workflows/cover-visual-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'Antiokh/ksors'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check -q Pillow==11.3.0
+      - run: .venv/bin/python audit/cover-visual.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cover-visual-audit
+          path: cover-audit/
+          retention-days: 14
+          if-no-files-found: error

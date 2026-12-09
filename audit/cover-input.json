@@ -1,0 +1,570 @@
+[
+  {
+    "group": "01",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/09e0c9d7-f8c5-4e7f-8a4c-2815f352560f",
+        "width": 320,
+        "height": 240,
+        "bytes": 6338
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/13c6f09e-70d4-48a6-8854-21f3538ea657",
+        "width": 750,
+        "height": 1000,
+        "bytes": 45780
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/5107be72-433a-40b9-b85c-8e37a720c874",
+        "width": 1000,
+        "height": 556,
+        "bytes": 90578
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/8f3d5564-51cc-4af0-a626-4370e06049cb",
+        "width": 1000,
+        "height": 672,
+        "bytes": 95554
+      },
+      {
+        "label": "05",
+        "url": "https://sunarodnici.rs/data/assets/9941e494-e0ea-48ae-b742-a9281e40f971",
+        "width": 800,
+        "height": 600,
+        "bytes": 45344
+      },
+      {
+        "label": "06",
+        "url": "https://sunarodnici.rs/data/assets/c802b5af-7e1d-47aa-80c3-9803724d536a",
+        "width": 750,
+        "height": 1000,
+        "bytes": 40726
+      },
+      {
+        "label": "07",
+        "url": "https://sunarodnici.rs/data/assets/d8036217-ea7c-42ac-be4e-7815c96dd0c5",
+        "width": 194,
+        "height": 259,
+        "bytes": 8898
+      },
+      {
+        "label": "08",
+        "url": "https://sunarodnici.rs/data/assets/e2987cbd-827d-42d4-97cf-a18443616fe2",
+        "width": 750,
+        "height": 1000,
+        "bytes": 34772
+      }
+    ]
+  },
+  {
+    "group": "02",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/3461afab-a9fc-41c8-a93a-d7c776eb65ea",
+        "width": 1000,
+        "height": 750,
+        "bytes": 102784
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/43afb669-ca2d-4a59-8860-72e8fa810f00",
+        "width": 1000,
+        "height": 752,
+        "bytes": 99970
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/94e38528-7e57-42d4-a88c-ac48e3126ea7",
+        "width": 1000,
+        "height": 751,
+        "bytes": 75358
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/cedb2f4f-4f55-42b4-af54-2fc4f86316b9",
+        "width": 1000,
+        "height": 751,
+        "bytes": 119090
+      },
+      {
+        "label": "05",
+        "url": "https://sunarodnici.rs/data/assets/eede24b5-beeb-4d2d-ac3d-10040d2ab31a",
+        "width": 562,
+        "height": 1000,
+        "bytes": 102028
+      },
+      {
+        "label": "06",
+        "url": "https://sunarodnici.rs/data/assets/ef583eb6-b30b-4a77-afbc-2fa1c64224b3",
+        "width": 1000,
+        "height": 751,
+        "bytes": 100696
+      },
+      {
+        "label": "07",
+        "url": "https://sunarodnici.rs/data/assets/ffcd40ba-1c95-48d5-b229-5c927f0ee394",
+        "width": 1000,
+        "height": 563,
+        "bytes": 43912
+      }
+    ]
+  },
+  {
+    "group": "03",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/3b7ba177-6182-4622-b30a-bfccbe6f29bb",
+        "width": 1000,
+        "height": 563,
+        "bytes": 115902
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/3f0b9017-ec27-4c71-9a03-d5d4063d3eb5",
+        "width": 1000,
+        "height": 563,
+        "bytes": 85922
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/8f53fe7b-722a-43d0-b985-05b4674a0be2",
+        "width": 1000,
+        "height": 462,
+        "bytes": 56742
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/d50fdd31-0b76-4747-80c8-89523ed1c6a5",
+        "width": 751,
+        "height": 1000,
+        "bytes": 75268
+      }
+    ]
+  },
+  {
+    "group": "04",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/540c3b83-2dfd-416e-af6b-20d95ff83db8",
+        "width": 1000,
+        "height": 750,
+        "bytes": 57144
+      }
+    ]
+  },
+  {
+    "group": "05",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/642eddcf-9dea-4936-bfb2-d8e9ac5e3dd7",
+        "width": 960,
+        "height": 720,
+        "bytes": 52084
+      }
+    ]
+  },
+  {
+    "group": "06",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/129cb6d3-ca5a-4f3a-92b0-4af6fbb01b2e",
+        "width": 750,
+        "height": 1000,
+        "bytes": 169828
+      }
+    ]
+  },
+  {
+    "group": "07",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/0eda7bcd-7994-4956-ac85-b499c51202a7",
+        "width": 1000,
+        "height": 666,
+        "bytes": 58246
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/248d5245-2352-422e-80ef-da4b08a2f978",
+        "width": 1000,
+        "height": 750,
+        "bytes": 34274
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/30ef83e7-ce65-4dc3-9dd4-befac79c56c2",
+        "width": 1000,
+        "height": 750,
+        "bytes": 31780
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/5f4168a3-29f1-4137-920e-ac02eacafb81",
+        "width": 1000,
+        "height": 1000,
+        "bytes": 35558
+      },
+      {
+        "label": "05",
+        "url": "https://sunarodnici.rs/data/assets/69216044-a733-4e32-a185-adbb53cb45e9",
+        "width": 693,
+        "height": 1000,
+        "bytes": 37160
+      },
+      {
+        "label": "06",
+        "url": "https://sunarodnici.rs/data/assets/6f572595-28dc-47df-9db6-4bfe96bc9104",
+        "width": 1000,
+        "height": 563,
+        "bytes": 36750
+      },
+      {
+        "label": "07",
+        "url": "https://sunarodnici.rs/data/assets/8daea781-fe53-410f-9275-cbfcfcc7900b",
+        "width": 751,
+        "height": 1000,
+        "bytes": 25894
+      },
+      {
+        "label": "08",
+        "url": "https://sunarodnici.rs/data/assets/91c27ba5-9f4e-4be5-8863-603fac7e0631",
+        "width": 1000,
+        "height": 750,
+        "bytes": 41380
+      },
+      {
+        "label": "09",
+        "url": "https://sunarodnici.rs/data/assets/98044015-3397-4b86-91a1-59081f3c6463",
+        "width": 750,
+        "height": 1000,
+        "bytes": 27320
+      },
+      {
+        "label": "10",
+        "url": "https://sunarodnici.rs/data/assets/9e4dba84-af3f-4351-a704-d538df4ebd77",
+        "width": 1000,
+        "height": 563,
+        "bytes": 32526
+      },
+      {
+        "label": "11",
+        "url": "https://sunarodnici.rs/data/assets/ba4d823a-fa6b-4617-afa6-efc3839b95c8",
+        "width": 719,
+        "height": 417,
+        "bytes": 46430
+      },
+      {
+        "label": "12",
+        "url": "https://sunarodnici.rs/data/assets/cdea6fc1-f15f-45a4-9a1d-e463e56673ce",
+        "width": 1000,
+        "height": 750,
+        "bytes": 41992
+      }
+    ]
+  },
+  {
+    "group": "08",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/0dabf6f5-092f-4289-ad93-574453cce056",
+        "width": 751,
+        "height": 1000,
+        "bytes": 43588
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/2a47ea4a-ab05-4295-951e-20bd5d280378",
+        "width": 1000,
+        "height": 668,
+        "bytes": 38234
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/a54c52d5-3a5f-41c6-8bc6-893f9cd4ab56",
+        "width": 751,
+        "height": 1000,
+        "bytes": 25752
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/b870511d-caab-4d55-9cbd-af6d162255ea",
+        "width": 751,
+        "height": 1000,
+        "bytes": 15326
+      },
+      {
+        "label": "05",
+        "url": "https://sunarodnici.rs/data/assets/f1877459-3ec7-4c63-9069-7f105d0db4dd",
+        "width": 1000,
+        "height": 668,
+        "bytes": 59812
+      },
+      {
+        "label": "06",
+        "url": "https://sunarodnici.rs/data/assets/f376803e-1984-455e-86da-61b70d7b8dc7",
+        "width": 1000,
+        "height": 751,
+        "bytes": 40580
+      }
+    ]
+  },
+  {
+    "group": "09",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/1bb2fb93-bfa1-4a9a-8bf9-cb16bbdd5193",
+        "width": 1000,
+        "height": 750,
+        "bytes": 48066
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/512c4637-b62f-4230-9b2c-7c81346bac6e",
+        "width": 1000,
+        "height": 750,
+        "bytes": 35238
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/6fdd39d2-dc26-4d54-bf32-c9818fd73f77",
+        "width": 1000,
+        "height": 750,
+        "bytes": 39318
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/f8211e4d-f67c-4408-86ee-061f424252a5",
+        "width": 1000,
+        "height": 750,
+        "bytes": 45718
+      }
+    ]
+  },
+  {
+    "group": "10",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/28d29f5f-2fd2-4e08-b9a3-9ca25964b53f",
+        "width": 1000,
+        "height": 667,
+        "bytes": 43332
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/5c3c39e4-8803-4364-95a2-49d3c8914e65",
+        "width": 1000,
+        "height": 667,
+        "bytes": 31788
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/7e0b49f3-c201-4581-9163-98db209a17d9",
+        "width": 1000,
+        "height": 667,
+        "bytes": 25762
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/e26b65f7-db54-4d01-9e38-9dff946fb78a",
+        "width": 1000,
+        "height": 563,
+        "bytes": 22502
+      }
+    ]
+  },
+  {
+    "group": "11",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/49eb1e8c-1b1d-452b-aa72-863cdaec3505",
+        "width": 751,
+        "height": 1000,
+        "bytes": 57116
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/b0a10775-962b-40ca-80b8-ef405eef150e",
+        "width": 751,
+        "height": 1000,
+        "bytes": 109362
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/cf3c936b-873d-43c8-87be-ae64945a1f97",
+        "width": 751,
+        "height": 1000,
+        "bytes": 28082
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/d725772d-199d-428c-8bcb-354c9ecf0f65",
+        "width": 751,
+        "height": 1000,
+        "bytes": 37012
+      },
+      {
+        "label": "05",
+        "url": "https://sunarodnici.rs/data/assets/db424ce1-3bd0-4afe-b26d-56e5274cc6d9",
+        "width": 1000,
+        "height": 667,
+        "bytes": 24662
+      }
+    ]
+  },
+  {
+    "group": "12",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/16e481be-f518-440c-805c-b2a693b1c132",
+        "width": 1000,
+        "height": 450,
+        "bytes": 34466
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/a624bd65-ffbe-4b65-a92f-266f5000385d",
+        "width": 869,
+        "height": 1000,
+        "bytes": 52576
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/b586e6dc-805c-4f6f-aad3-21ddb1cedcf5",
+        "width": 1000,
+        "height": 450,
+        "bytes": 32690
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/f3949d60-bdfb-40ad-9b76-79c0d3d82b20",
+        "width": 750,
+        "height": 1000,
+        "bytes": 71032
+      }
+    ]
+  },
+  {
+    "group": "13",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/451e1309-026d-4b69-bf30-d99ea0e43ea7",
+        "width": 462,
+        "height": 1000,
+        "bytes": 62070
+      }
+    ]
+  },
+  {
+    "group": "14",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/edad70a7-acbd-4a23-974d-673a0b742068",
+        "width": 750,
+        "height": 1000,
+        "bytes": 42446
+      }
+    ]
+  },
+  {
+    "group": "15",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/33836446-f8ed-41ad-a00d-4ad69222a6bd",
+        "width": 1000,
+        "height": 800,
+        "bytes": 52004
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/38a20001-f92f-416e-b6fc-16d8ac7f9ad0",
+        "width": 1000,
+        "height": 563,
+        "bytes": 33780
+      },
+      {
+        "label": "03",
+        "url": "https://sunarodnici.rs/data/assets/469f1d80-c1e5-4969-b046-b138a288c1d3",
+        "width": 1000,
+        "height": 666,
+        "bytes": 49670
+      },
+      {
+        "label": "04",
+        "url": "https://sunarodnici.rs/data/assets/db4dd30a-22b9-4bc7-93b0-7ac8667e32fb",
+        "width": 1000,
+        "height": 1000,
+        "bytes": 32350
+      },
+      {
+        "label": "05",
+        "url": "https://sunarodnici.rs/data/assets/ec464630-6424-4ce6-9e12-20f3d60f9e14",
+        "width": 800,
+        "height": 1000,
+        "bytes": 37884
+      },
+      {
+        "label": "06",
+        "url": "https://sunarodnici.rs/data/assets/ef2bfb94-2144-471c-8bf7-e712d03de7fc",
+        "width": 1000,
+        "height": 666,
+        "bytes": 51694
+      },
+      {
+        "label": "07",
+        "url": "https://sunarodnici.rs/data/assets/fe3cb3db-fabf-4c90-996e-03143b31805f",
+        "width": 878,
+        "height": 1000,
+        "bytes": 16914
+      }
+    ]
+  },
+  {
+    "group": "16",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/88b38a44-f3ff-4b20-addb-8b8771cf3b5b",
+        "width": 1000,
+        "height": 1000,
+        "bytes": 67796
+      }
+    ]
+  },
+  {
+    "group": "17",
+    "images": [
+      {
+        "label": "01",
+        "url": "https://sunarodnici.rs/data/assets/3d0cda83-0d0a-4217-80cf-3d70e9c8e2f1",
+        "width": 1000,
+        "height": 1000,
+        "bytes": 99478
+      },
+      {
+        "label": "02",
+        "url": "https://sunarodnici.rs/data/assets/fd0f2838-408f-4c9d-8a1b-ebc53d7a4f76",
+        "width": 1000,
+        "height": 1000,
+        "bytes": 135770
+      }
+    ]
+  }
+]
