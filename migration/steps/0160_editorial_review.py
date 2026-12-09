@@ -47,6 +47,9 @@ def classify(row,historical,category_ids,consolidated):
     return {"id":row["id"],"wp_id":historical["wp_id"],"status":row["status"],"title":row.get("title"),"alias":row.get("alias"),"date":row.get("date"),"updated_at":row.get("updated_at"),"category_ids":category_ids,"body_sha256":sha(text.encode()),"body_visible_chars":len(body),"leader_sha256":sha((row.get("leader_text") or "").encode()),"announce_sha256":sha((row.get("announce_text") or "").encode()),"baseline_body_sha256":historical.get("baseline_body_sha256"),"source_body_sha256":historical.get("source_body_sha256"),"historical_flags":old_flags,"issues":issues}
 
 def run(ctx,spec,report):
+    if spec.get("operation") in ("category_additions_preview","category_additions_apply"):
+        from migration.common.editorial_category_additions import run as category_additions
+        return category_additions(ctx,spec,report,classify_junctions)
     if spec.get("operation")=="category_preview":
         from migration.common.editorial_category import run as preview_categories
         return preview_categories(ctx,spec,report,classify_junctions)
