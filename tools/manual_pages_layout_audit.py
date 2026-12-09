@@ -14,8 +14,9 @@ with sync_playwright() as p:
   page.goto("https://sunarodnici.rs/",wait_until="domcontentloaded",timeout=20000)
   page.wait_for_timeout(750)
   before=page.evaluate(JS)
-  page.add_style_tag(content=CSS)
+  assert page.locator(".page-index > .legal style").first.evaluate("(e)=>e.textContent").find(CSS)>=0, "deployed CSS missing"
   after=page.evaluate(JS)
+  assert after["doc"]==w, "document overflow"
   states=[]
   if w<1024:
    for i in range(4):
@@ -23,6 +24,8 @@ with sync_playwright() as p:
     item.locator("h1").click(timeout=6000)
     page.wait_for_timeout(400)
     states.append(page.evaluate(JS))
+    assert states[-1]["doc"]==w, "expanded overflow"
+    assert all(x["right"]<=w and x["scroll"]<=x["client"]+1 for x in states[-1]["items"]), "card overflow"
     if w==390: page.screenshot(path=str(OUT/f"home-open-{i}.png"))
   print("FIX "+json.dumps({"width":w,"before":before,"after":after,"states":states},ensure_ascii=False),flush=True)
   page.close()
