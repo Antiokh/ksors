@@ -65,7 +65,7 @@ def sources(ctx):
     pairs={}; preserved={}
     for r in merge["results"]:
         c,d=r["ids"]
-        require(c!=d and d not in pairs and r["state"]=="verified","residual_merge_pair_invalid")
+        require(c!=d and d not in pairs and r["state"]=="canonical_content_verified","residual_merge_pair_invalid")
         pairs[d]=c
         preserved[c]=list(r["canonical_after"]["legacy_urls"])
     require(len(set(pairs.values()))==5 and not set(pairs)&set(pairs.values()),"residual_merge_chain")
