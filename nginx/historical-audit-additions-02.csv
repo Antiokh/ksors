@@ -1,0 +1,3 @@
+old_url,new_url,evidence,production_http_verified
+"https://sunarodnici.rs/category/koncerti","https://sunarodnici.rs/news?category=Concerts","Indexed historical Concerts archive; published Directus category Concerts; current news HTML displays Concerts filter. Query functionality must be tested with 302.","false"
+"https://sunarodnici.rs/%D0%B2%D0%BE%D0%BF%D1%80%D0%BE%D1%81%D1%8B-%D0%BF%D0%BE-%D0%B3%D1%80%D0%B0%D0%B6%D0%B4%D0%B0%D0%BD%D1%81%D0%BA%D0%BE%D0%BC%D1%83-%D0%BF%D1%80%D0%B0%D0%B2%D1%83","https://sunarodnici.rs/faq","Archived legal page links to exact historical civil-law question URL; Dec 3 HTML of /faq contains the civil-law questions section.","false"
