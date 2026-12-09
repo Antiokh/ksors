@@ -6,6 +6,7 @@ from migration.common.recovered_image_apply import single_request
 from migration.common.duplicate_supplement import Content
 from migration.common.editorial_source import Media
 from migration.common.editorial_summary import body_patch, prose, reviewed_patch
+from migration.common.editorial_shortcode import load_history
 
 OP="summary_apply"
 AUDIT={"updated_at","user_updated"}
@@ -32,7 +33,7 @@ def verify_relations(rels,row):
     for coll,key in ((CAT,"category_relations"),(GAL,"gallery_relations")):
         require(sorted((r for r in rels[coll] if r["article_id"]==aid),key=lambda r:r["id"])==sorted(row[key],key=lambda r:r["id"]),"editorial_relation_drift")
 
-def validate_row(row,plan,evidence):
+def validate_row(row,plan,evidence,history=None):
     aid=row["id"]
     require(row["state"]=="exact_patch_preview" and aid==plan["id"]==evidence["id"] and row["wp_id"]==plan["wp_id"]==evidence["wp_id"],"editorial_row_identity")
     before,patch=row["before"],row["patch"]
@@ -41,7 +42,7 @@ def validate_row(row,plan,evidence):
     op=plan.get("body_operation","summary_only")
     require(op==row["operation"],"editorial_operation_mismatch")
     if plan.get("review")=="reviewed_ready_for_preview":
-        require(reviewed_patch(before,plan,evidence)==(patch,op),"editorial_reviewed_patch_mismatch")
+        require(reviewed_patch(before,plan,evidence,history)==(patch,op),"editorial_reviewed_patch_mismatch")
     else:
         new=body_patch(before,evidence["comparison"]["source_visible"],op)
         require(new==patch.get("text",before.get("text") or "") and ("text" in patch)==(op!="summary_only"),"editorial_body_patch_mismatch")
@@ -71,10 +72,12 @@ def apply(ctx,spec,report):
     source,_=ctx.private.read(proof["source_comparison"]["path"],proof["source_comparison"]["sha"])
     require(proof["source_comparison"]==pin(state["source_comparison"]) and source["status"]=="ok" and source["directus_write"] is False,"editorial_source_binding")
     plans={}
+    histories={}
     source_pins={p["path"]:p["sha"] for p in state["source_comparison"]["journals"]}
     cache={}
     for pp in proof["plans"]:
         plan,_=ctx.private.read(pp["path"],pp["sha"])
+        histories[pp["sha"]]=load_history(ctx,plan)
         for item in plan["rows"]:
             require(item["id"] not in plans,"duplicate_editorial_plan")
             jp=item.get("source_journal",plan.get("source_journal"))
@@ -89,7 +92,7 @@ def apply(ctx,spec,report):
         for row in data["rows"]:
             item,evidence,pp,sp=plans[row["id"]]
             require(row["plan"]==pp and row["source_journal"]==sp,"editorial_plan_journal_binding")
-            rows.append(validate_row(row,item,evidence))
+            rows.append(validate_row(row,item,evidence,histories[pp["sha"]]))
     ids=[row["id"] for row in rows]
     require(len(ids)==len(set(ids))==len(plans)==prev["count"] and sorted(ids)==proof["ready_ids"] and not set(ids)&set(source["protected_ids"]+source["deferred_duplicate_ids"]),"editorial_apply_scope")
     require([r["id"] for r in rows if "text" in r["patch"]]==prev["body_restoration_ids"],"editorial_restoration_scope")

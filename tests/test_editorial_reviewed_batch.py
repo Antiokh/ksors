@@ -25,3 +25,33 @@ class ReviewedSummaryTests(unittest.TestCase):
         self.assertEqual(reviewed_patch(l,i,e),(i["patch"],"summary_only"))
         with self.assertRaises(MigrationError):
             reviewed_patch(l,i,dict(e,comparison=dict(e["comparison"],source_visible="https://example.org/other/")))
+
+    def test_verified_gallery_shortcode(self):
+        uid="12345678-1234-1234-1234-123456789abc"
+        token='[gallery size="medium" ids="123"]'
+        body='<p>Текст.</p><img src="https://sunarodnici.rs/data/assets/'+uid+'">'
+        l,i,e=self.build(body,"Текст. "+token,"verified_legacy_shortcode")
+        i.update(shortcode_kind="gallery_shortcode",shortcode_tokens=[token])
+        e["comparison"].update(classification="visible_text_difference_review",source_media=[])
+        h={"gallery_shortcode":{1:({"wp_id":2,"paths":1,"remaining":[]},[{"id":uid,"path":"2023/05/a.jpg"}])}}
+        self.assertEqual(reviewed_patch(l,i,e,h),(i["patch"],"summary_only"))
+        with self.assertRaises(MigrationError):
+            reviewed_patch(l,i,e,None)
+        with self.assertRaises(MigrationError):
+            reviewed_patch(l,dict(i,shortcode_tokens=["[gallery ids=\"999\"]"]),e,h)
+        with self.assertRaises(MigrationError):
+            reviewed_patch(l,i,dict(e,comparison=dict(e["comparison"],source_visible="Утраченный текст. "+token)),h)
+        with self.assertRaises(MigrationError):
+            reviewed_patch(l,i,e,{"gallery_shortcode":{1:({"wp_id":2,"paths":1,"remaining":["a.jpg"]},[{"id":uid,"path":"2023/05/a.jpg"}])}})
+
+    def test_verified_caption_preserves_caption_and_image(self):
+        uid="12345678-1234-1234-1234-123456789abc"
+        tokens=['[caption id="attachment_123" align="alignnone" width="300"]',"[/caption]"]
+        body='<p>Подпись.</p><img src="https://sunarodnici.rs/data/assets/'+uid+'" alt="Фото">'
+        l,i,e=self.build(body,tokens[0]+" Подпись. "+tokens[1],"verified_legacy_shortcode")
+        i.update(shortcode_kind="caption_shortcode",shortcode_tokens=tokens)
+        e["comparison"].update(classification="visible_text_difference_review",source_media=[{"tag":"img","url":"https://sunarodnici.rs/wp-content/uploads/2023/05/a.jpg","alt":"Фото"}])
+        h={"caption_shortcode":{1:({"wp_id":2,"paths":1,"notes":[]},[{"id":uid,"path":"2023/05/a.jpg"}])}}
+        self.assertEqual(reviewed_patch(l,i,e,h),(i["patch"],"summary_only"))
+        with self.assertRaises(MigrationError):
+            reviewed_patch(l,i,e,{"caption_shortcode":{1:({"wp_id":2,"paths":1,"notes":[]},[{"id":uid,"path":"2023/05/b.jpg"}])}})

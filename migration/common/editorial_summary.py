@@ -8,6 +8,7 @@ from migration.common.runtime import require
 from migration.common.storage import Directus, sha
 from migration.common.duplicate_supplement import Content
 from migration.common.editorial_source import prose, Media, write_batches, youtube_id
+from migration.common.editorial_shortcode import KIND as SHORTCODE_KIND, load_history, check as check_shortcode
 
 def letters(value):
     return "".join(c for c in unicodedata.normalize("NFKC",value or "").lower() if c.isalnum())
@@ -64,7 +65,7 @@ def build_patch(live, item, evidence):
     require(any(live.get(k)!=v for k,v in patch.items()),"empty_summary_patch")
     return patch,operation
 
-def reviewed_patch(live,item,evidence):
+def reviewed_patch(live,item,evidence,history=None):
     require(item["review"]=="reviewed_ready_for_preview" and "body_operation" not in item,"reviewed_summary_scope")
     require(item["id"]==evidence["id"] and item["wp_id"]==evidence["wp_id"] and item["expected"]==evidence["inventory"],"summary_evidence_mismatch")
     require(evidence["summary_state"]=="draft_shared_summary" and not prose(live.get("leader_text")) and not prose(live.get("announce_text")),"reviewed_summary_nonblank")
@@ -75,6 +76,8 @@ def reviewed_patch(live,item,evidence):
     kind=item["source_review"]
     if kind=="alphanumeric_equivalent":
         require(letters(c["source_visible"])==letters(c["current_visible"]),"reviewed_prose_drift")
+    elif kind==SHORTCODE_KIND:
+        check_shortcode(item,evidence,media,history,letters)
     elif kind=="youtube_embed_equivalent":
         urls=re.findall(r"https?://[^\s<>]+",c["source_visible"])
         ids={youtube_id(x) for x in urls if youtube_id(x)}
@@ -107,9 +110,11 @@ def run(ctx,spec,report):
     journal_pins={p["path"]:p["sha"] for p in state["source_comparison"]["journals"]}
     cache={}
     items=[]
+    histories={}
     for pp in plan_pins:
         plan,_=ctx.private.read(pp["path"],pp["sha"])
         require(plan["stage"]=="0160" and plan["status"]==("partial_editorial_review" if reviewed else "editorial_draft_pending_review") and plan["directus_write"] is False and plan["source_report"]==pin and (bool(plan["rows"]) if reviewed else len(plan["rows"])==24),"summary_plan_invalid")
+        histories[pp["sha"]]=load_history(ctx,plan)
         for item in plan["rows"]:
             jp=item.get("source_journal",plan.get("source_journal"))
             require(jp["path"] in journal_pins and journal_pins[jp["path"]]==jp["sha"],"summary_journal_binding")
@@ -138,7 +143,11 @@ def run(ctx,spec,report):
         cat=category_map[aid]; gal=gallery_map[aid]
         check_live(live,item["expected"],sorted({row["article_category_id"] for row in cat}))
         require(sorted(live["categories"])==sorted(row["id"] for row in cat) and sorted(live["gallery"])==sorted(row["id"] for row in gal) and sorted(gal,key=lambda x:x["id"])==sorted(evidence["current_gallery"],key=lambda x:x["id"]) and live["image"]==evidence["current_cover"],"summary_relation_or_cover_drift")
-        patch,operation=(reviewed_patch if reviewed else build_patch)(live,item,evidence)
+        patch,operation=reviewed_patch(live,item,evidence,histories[pp["sha"]]) if reviewed else build_patch(live,item,evidence)
+        if item.get("source_review")==SHORTCODE_KIND:
+            for uid in check_shortcode(item,evidence,Media(live.get("text")).items,histories[pp["sha"]],letters):
+                file=api.file(uid)
+                require(file["id"]==uid and (file.get("type") or "").startswith("image/") and int(file.get("filesize") or 0)>0,"shortcode_live_file_missing")
         results.append({"id":aid,"wp_id":item["wp_id"],"title":live["title"],"operation":operation,"plan":pp,"source_journal":jp,
                         "before":live,"patch":patch,"after_expected":dict(live,**patch),"category_relations":cat,"gallery_relations":gal,
                         "changed_fields":sorted(k for k,v in patch.items() if live.get(k)!=v),
