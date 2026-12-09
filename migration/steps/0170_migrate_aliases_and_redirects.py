@@ -158,6 +158,9 @@ def probe(path):
         return {"path":path,"error":type(e).__name__}
 
 def run(ctx,spec,report):
+    if spec.get("operation") in ("residual_alias_preview","residual_alias_apply"):
+        from migration.common.residual_alias_apply import run as residual
+        return residual(ctx,spec,report)
     if spec.get("operation") in ("native_alias_preview","native_alias_apply"):
         from migration.common.native_alias_apply import run as native
         return native(ctx,spec,report)
