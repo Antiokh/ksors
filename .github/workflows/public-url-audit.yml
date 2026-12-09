@@ -1,0 +1,132 @@
+name: Public URL audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-url-audit.yml'
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Expected redirect phase (before deployment, 302, or 301)
+        type: choice
+        options: ['before', '302', '301']
+        default: 'before'
+      full:
+        description: Also check slash and query variants of every route
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ksors-public-url-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'Antiokh/ksors' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PHASE: ${{ inputs.phase || vars.KSORS_REDIRECT_PHASE || 'before' }}
+      FULL: ${{ inputs.full || false }}
+    steps:
+      - name: Checkout current redirect map and verifier
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: migration/nginx-redirects
+          path: redirects
+          persist-credentials: false
+      - name: Preflight and input evidence
+        run: |
+          mkdir -p reports
+          export MAP_SHA="$(git -C redirects rev-parse HEAD)"
+          python3 - <<'PY'
+          import csv, hashlib, json, os, socket
+          from pathlib import Path
+          import urllib.request
+          base = Path("redirects/nginx")
+          phase = os.environ["PHASE"]
+          if phase not in ("before", "302", "301"):
+              raise ValueError("Invalid KSORS_REDIRECT_PHASE")
+          report = {"phase": phase, "map_commit": os.environ["MAP_SHA"], "workflow_commit": os.environ["GITHUB_SHA"], "run_id": os.environ["GITHUB_RUN_ID"], "production_write": False, "inputs": {}}
+          for name in ("legacy-redirects.csv", "attachment-redirect-candidates.csv", "verify_legacy_routes.py"):
+              p = base / name
+              info = {"sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+              if name.endswith(".csv"):
+                  with p.open(encoding="utf-8-sig", newline="") as f:
+                      info["rows"] = sum(1 for _ in csv.DictReader(f))
+              report["inputs"][name] = info
+          try:
+              socket.getaddrinfo("sunarodnici.rs", 443)
+              req = urllib.request.Request("https://sunarodnici.rs/", headers={"User-Agent": "KSORS-migration-verifier/1.0"})
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  report["preflight_http"] = r.status
+          except Exception as e:
+              report["preflight_error"] = str(e)
+          Path("reports/metadata.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          if "preflight_error" in report:
+              raise SystemExit(1)
+          PY
+      - name: Verify candidate attachments
+        id: attachments
+        continue-on-error: true
+        run: |
+          timeout 5m python3 redirects/nginx/verify_legacy_routes.py --scope attachments --phase "$PHASE" --workers 4 --output reports/attachments.json
+      - name: Verify public routes
+        id: routes
+        continue-on-error: true
+        run: |
+          flags=()
+          if [ "$FULL" = "true" ]; then flags+=(--full); fi
+          timeout 25m python3 redirects/nginx/verify_legacy_routes.py --scope routes --phase "$PHASE" --workers 4 "${flags[@]}" --output reports/routes.json
+      - name: Summarize and classify results
+        if: always()
+        env:
+          ATTACHMENTS_OUTCOME: ${{ steps.attachments.outcome }}
+          ROUTES_OUTCOME: ${{ steps.routes.outcome }}
+        run: |
+          mkdir -p reports
+          python3 - <<'PY'
+          import json, os
+          from collections import Counter
+          from pathlib import Path
+          lines = ["# Public URL audit", "", "Phase: " + os.environ["PHASE"], ""]
+          summary = {}
+          for kind in ("attachments", "routes"):
+              p = Path("reports") / (kind + ".json")
+              outcome = os.environ.get(kind.upper() + "_OUTCOME", "not_run")
+              item = {"step_outcome": outcome}
+              if p.exists():
+                  data = json.loads(p.read_text())
+                  rows = data[kind]
+                  item["counts"] = data["counts"][kind]
+                  item["source_http"] = dict(Counter(str(x.get("source_http", {}).get("status", "error")) for x in rows)) if kind == "attachments" else dict(Counter(str(c["observed"].get("status", "error")) for x in rows for c in x["checks"]))
+                  item["target_http"] = dict(Counter(str(x.get("target_http" if kind == "attachments" else "target", {}).get("status", "error")) for x in rows))
+                  if "unknown_route" in data:
+                      item["unknown_route"] = data["unknown_route"]
+              else:
+                  item["missing_report"] = True
+              summary[kind] = item
+              lines += ["## " + kind, "", '~~~json', json.dumps(item, indent=2), '~~~', ""]
+          Path("reports/summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(lines))
+          print(json.dumps(summary, indent=2))
+          PY
+      - name: Save complete audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-url-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Signal review required
+        if: always()
+        env:
+          ATTACHMENTS_OUTCOME: ${{ steps.attachments.outcome }}
+          ROUTES_OUTCOME: ${{ steps.routes.outcome }}
+        run: |
+          test "$ATTACHMENTS_OUTCOME" = success && test "$ROUTES_OUTCOME" = success
