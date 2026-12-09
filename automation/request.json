@@ -1,6 +1,6 @@
 {
-  "id": "0160-summary-apply-07-shortcodes-20261209",
+  "id": "0160-summary-preview-08-final-20261209",
   "stage": "0160",
-  "mode": "apply",
-  "spec_sha": "d6e362a6ce3ec6096c40c7f6ac72605064f4a129"
+  "mode": "preview",
+  "spec_sha": "788c530fc7d88af7ab4f65460ddcab63638b0f28"
 }
