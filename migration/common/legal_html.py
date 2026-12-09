@@ -11,6 +11,8 @@ PAGE_FIELDS = "id,status,sort,title,alias,text,meta_title,meta_text,meta_image,c
 BLOCK_FIELDS = "id,status,sort,codename,title,text,image,button_title,button_link,alias,show_in_contents,page_id"
 PLAN_PATH = "migration/decisions/0160-legal-html-plan-20261209.json"
 DESIGN_PATH = "migration/decisions/0160-legal-design-plan-20261209.json"
+REGISTRATION_PATH = "migration/decisions/0160-registration-centered-plan-20261209.json"
+REGISTRATION_CSS = ".page_registration > .page-block {box-sizing:border-box;max-width:1200px;margin-inline:auto;padding-inline:clamp(8px,2vw,24px);}.page_registration > .page-block > .inner:has(> .aside:empty) {grid-template-columns:minmax(0,1fr);}.page_registration > .page-block > .inner > .main {min-width:0;}.page_registration > .page-block > .inner > .main > .text p {max-width:100%;}"
 DESIGN_KIND = "legal_design_restore_exact_v1"
 DESIGN_COUNTS = {37:0,38:0,39:4,40:7,41:6,42:4,43:7}
 DESIGN_STYLES = {
@@ -56,10 +58,20 @@ def check_row(row, design=False):
         require(not any(tag in ("div","span","script","iframe","style","form") or any(k.startswith("on") or k=="class" or k=="id" or (k=="style" and (i!=38 or v!="padding-left: 40px;")) for k,v in attrs) for tag,attrs in b.tags), "legal_legacy_markup_remaining")
     require(before["text"] != after["text"], "legal_empty_patch")
 
+def check_registration(row):
+    before, after = row["before"], row["after"]
+    require(row["id"]==before["id"]==after["id"]==38 and before["page_id"]==13 and before["status"]=="published" and before["image"] is None, "registration_scope")
+    require(before.keys()==after.keys() and all(before[k]==after[k] for k in before if k!="text"), "registration_nontext_drift")
+    require(after["text"]=="<style>"+REGISTRATION_CSS+"</style>\n"+before["text"] and "<style" not in before["text"].lower(), "registration_exact_css_drift")
+
 def load_plan(ctx, spec):
     pin = spec["plan"]
-    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
+    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
     plan, _ = ctx.private.read(pin["path"], pin["sha"])
+    if pin["path"]==REGISTRATION_PATH:
+        require(plan["kind"]=="registration_centered_exact_v1" and len(plan["rows"])==1 and {r["id"] for r in plan["pages"]}==PAGES, "registration_plan_scope")
+        check_registration(plan["rows"][0])
+        return plan
     require(plan["kind"]==("legal_html_cleanup_exact_v1" if pin["path"]==PLAN_PATH else DESIGN_KIND) and len(plan["rows"])==7 and {r["id"] for r in plan["rows"]}==IDS and {r["id"] for r in plan["pages"]}==PAGES, "legal_plan_scope")
     for row in plan["rows"]:
         check_row(row, design=pin["path"]==DESIGN_PATH)
@@ -97,7 +109,7 @@ def run(ctx,spec,report):
     # backup outside the run root; its exact SHA is included in the report.
     backup_path="migration/backups/0160/legal-"+ctx.root.split("/")[-1]+".json"
     backup_sha=remote.write(backup_path,backup)
-    report.update(operation=op,plan=spec["plan"],backup={"path":backup_path,"sha":backup_sha},scope_count=7,results=[],blocks_modified=0,articles_modified=0,pages_modified=0,files_uploaded=0,file_records_deleted=0)
+    report.update(operation=op,plan=spec["plan"],backup={"path":backup_path,"sha":backup_sha},scope_count=len(plan["rows"]),results=[],blocks_modified=0,articles_modified=0,pages_modified=0,files_uploaded=0,file_records_deleted=0)
     validate(data,plan)
     rows=[{"id":r["id"],"before_bytes":len(r["before"]["text"].encode()),"after_bytes":len(r["after"]["text"].encode()),"visible_text_equal":True,"link_check":"ok","state":"preview_verified"} for r in plan["rows"]]
     report["results"]=rows
