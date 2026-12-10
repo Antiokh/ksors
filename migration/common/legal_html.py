@@ -59,6 +59,29 @@ def check_home_memorial(row):
     require(before.keys()==after.keys() and all(before[k]==after[k] for k in before if k!="text"), "home_memorial_nontext_drift")
     require("<style" not in before["text"].lower() and after["text"]=="<style>"+HOME_MEMORIAL_CSS+"</style>\n"+before["text"], "home_memorial_exact_css_drift")
 
+DESKTOP_GUTTERS_PATH = "migration/decisions/0160-manual-desktop-gutters-plan-20261210.json"
+
+def desktop_gutters_css(route):
+    p = ".page_" + route
+    b = p + " .page-block:has(> .inner > .aside:empty)"
+    direct = p + ">.page-block:has(> .inner > .aside:empty)"
+    return ("@media (min-width:1024px) and (orientation:landscape){"
+            +p+" .hero .banner{padding-inline:3em;}"
+            +b+"{max-width:none;}"
+            +direct+"{padding-inline:3.888888889vw;}"
+            +direct+">.inner>.main>.text>span>div{margin-inline:0!important;}}")
+
+def check_desktop_gutters(row):
+    before, after = row["before"], row["after"]
+    i = row["id"]
+    require(i in MANUAL_ROUTES, "desktop_gutters_id")
+    route, page = MANUAL_ROUTES[i]
+    require(before["id"]==after["id"]==i and before["page_id"]==page and before["status"]=="published" and before["image"] is None, "desktop_gutters_scope")
+    require(before.keys()==after.keys() and all(before[k]==after[k] for k in before if k!="text"), "desktop_gutters_nontext_drift")
+    prefix = "<style>"+manual_css(route)+(FAQ_NAV_CSS if i==39 else "")+"</style>"
+    require(before["text"].startswith(prefix) and before["text"].count("<style>")==1 and before["text"].count("</style>")==1, "desktop_gutters_existing_style")
+    require(after["text"]==before["text"].replace("</style>",desktop_gutters_css(route)+"</style>",1), "desktop_gutters_exact_css_drift")
+
 DESIGN_KIND = "legal_design_restore_exact_v1"
 DESIGN_COUNTS = {37:0,38:0,39:4,40:7,41:6,42:4,43:7}
 DESIGN_STYLES = {
@@ -112,8 +135,14 @@ def check_registration(row):
 
 def load_plan(ctx, spec):
     pin = spec["plan"]
-    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH, FAQ_NAV_PATH, HOME_MEMORIAL_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
+    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH, FAQ_NAV_PATH, HOME_MEMORIAL_PATH, DESKTOP_GUTTERS_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
     plan, _ = ctx.private.read(pin["path"], pin["sha"])
+    if pin["path"]==DESKTOP_GUTTERS_PATH:
+        require(plan["kind"]=="manual_desktop_gutters_exact_v1" and len(plan["rows"])==4 and {r["id"] for r in plan["rows"]}==set(MANUAL_ROUTES) and {p["id"] for p in plan["pages"]}==PAGES|{11}, "desktop_gutters_plan_scope")
+        require(all(p["alias"]==route for route,page in MANUAL_ROUTES.values() for p in plan["pages"] if p["id"]==page), "desktop_gutters_route_drift")
+        for row in plan["rows"]:
+            check_desktop_gutters(row)
+        return plan
     if pin["path"]==HOME_MEMORIAL_PATH:
         require(plan["kind"]=="home_memorial_exact_v1" and len(plan["rows"])==1 and len(plan["pages"])==1 and plan["pages"][0]["id"]==1 and plan["pages"][0]["alias"]=="/", "home_memorial_plan_scope")
         check_home_memorial(plan["rows"][0])
@@ -144,7 +173,7 @@ def inventory(api):
     return {"pages":pages,"blocks":blocks}
 
 def scoped(data, plan=None):
-    pages = {1} if plan and plan["kind"]=="home_memorial_exact_v1" else PAGES|{11} if plan and plan["kind"]=="manual_page_layout_exact_v1" else PAGES
+    pages = {1} if plan and plan["kind"]=="home_memorial_exact_v1" else PAGES|{11} if plan and plan["kind"] in ("manual_page_layout_exact_v1","manual_desktop_gutters_exact_v1") else PAGES
     return {"pages":[p for p in data["pages"] if p["id"] in pages],
             "blocks":[b for b in data["blocks"] if b["page_id"] in pages]}
 
@@ -154,7 +183,7 @@ def validate(data, plan):
     require(all(pages.get(p["id"])==p for p in plan["pages"]), "legal_page_drift")
     require(all(blocks.get(r["id"])==r["before"] for r in plan["rows"]), "legal_block_drift")
     ids = {2,3,4,5,6,10} if plan["kind"]=="home_memorial_exact_v1" else {15,16,17,37,38,39,40,41,42,43}
-    if plan["kind"]=="manual_page_layout_exact_v1":
+    if plan["kind"] in ("manual_page_layout_exact_v1","manual_desktop_gutters_exact_v1"):
         ids |= {18,19,20}
     require({b["id"] for b in scoped(data,plan)["blocks"]}==ids, "legal_content_scope_drift")
 
