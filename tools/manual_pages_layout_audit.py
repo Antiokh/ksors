@@ -20,7 +20,7 @@ with sync_playwright() as p:
    page.goto("https://sunarodnici.rs/"+route,wait_until="domcontentloaded",timeout=20000)
    page.wait_for_timeout(350)
    before=page.evaluate(JS)
-   page.add_style_tag(content=css(route))
+   page.locator(".page_"+route+" .page-block style").first.evaluate("(e,css)=>e.textContent+=css",css(route))
    after=page.evaluate(JS)
    print("PROTOTYPE "+json.dumps({"route":route,"width":w,"height":h,"before":before,"after":after},ensure_ascii=False),flush=True)
    assert after["doc"]==w,"document overflow"
