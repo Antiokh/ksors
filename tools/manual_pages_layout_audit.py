@@ -2,19 +2,35 @@ import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 OUT=Path("manual-audit");OUT.mkdir(exist_ok=True)
+def css(route):
+ p=".page_"+route
+ b=p+" .page-block:has(> .inner > .aside:empty)"
+ direct=p+">.page-block:has(> .inner > .aside:empty)"
+ return "@media (min-width:1024px) and (orientation:landscape){"+p+" .hero .banner{padding-inline:3em;}"+b+"{max-width:none;}"+direct+"{padding-inline:3.5em;}"+direct+">.inner>.main>.text>span>div{margin-inline:0!important;}}"
 JS=r"""() => {
-const r=e=>{let b=e.getBoundingClientRect(),s=getComputedStyle(e);return {cls:e.className,id:e.id,tag:e.tagName,x:Math.round(b.x),w:Math.round(b.width),y:Math.round(b.y),padding:s.padding,margin:s.margin,maxWidth:s.maxWidth,grid:s.gridTemplateColumns}};
+const r=e=>{let a=e.getBoundingClientRect(),s=getComputedStyle(e);return {x:Math.round(a.x),w:Math.round(a.width),right:Math.round(a.right),grid:s.gridTemplateColumns,pad:s.padding,margin:s.margin}};
 const p=document.querySelector('.page');
-return {doc:document.documentElement.scrollWidth,cls:p?.className,children:[...p.children].map(r),headings:[...p.querySelectorAll('h1,h2')].slice(0,5).map(e=>({text:e.textContent.trim().slice(0,70),chain:[e,e.parentElement,e.parentElement.parentElement,e.parentElement.parentElement.parentElement].map(r)})),blocks:[...p.querySelectorAll('.page-block')].map(b=>({b:r(b),inner:r(b.querySelector('.inner')),main:r(b.querySelector('.main')),card:b.querySelector('.text > span > div')?r(b.querySelector('.text > span > div')):null,aside:b.querySelector('.aside')?.matches(':empty')})),home:[...p.querySelectorAll(':scope > div > .container > .inner')].map(r)};
+return {doc:document.documentElement.scrollWidth,title:r(p.querySelector('.hero h1')),blocks:[...p.querySelectorAll('.page-block')].map(b=>({id:b.id,block:r(b),inner:r(b.querySelector('.inner')),main:r(b.querySelector('.main')),card:b.querySelector('.text > span > div')?r(b.querySelector('.text > span > div')):null,aside:b.querySelector('.aside')?.matches(':empty')})),details:p.querySelectorAll('details').length};
 }"""
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path="/usr/bin/google-chrome",headless=True,args=["--no-sandbox"])
- for route in ("","registration","faq","legal","youth"):
-  for w in (1440,1920,390):
-   page=browser.new_page(viewport={"width":w,"height":900 if w>390 else 844})
+ for route in ("registration","faq","legal","youth"):
+  for w,h in ((1024,768),(1440,900),(1920,1080),(390,844)):
+   page=browser.new_page(viewport={"width":w,"height":h})
    page.goto("https://sunarodnici.rs/"+route,wait_until="domcontentloaded",timeout=20000)
-   page.wait_for_timeout(400)
-   data=page.evaluate(JS)
-   print("LAYOUT "+json.dumps({"route":route,"width":w,**data},ensure_ascii=False),flush=True)
+   page.wait_for_timeout(350)
+   before=page.evaluate(JS)
+   page.add_style_tag(content=css(route))
+   after=page.evaluate(JS)
+   assert after["doc"]==w,"document overflow"
+   assert before["details"]==after["details"],"FAQ details drift"
+   for i,b in enumerate(after["blocks"]):
+    if not b["aside"]:assert before["blocks"][i]==b,"image block geometry drift"
+    elif w>=1024:
+     boundary=b["card"]["x"] if route in ("registration","faq") and b["card"] else b["main"]["x"]
+     assert abs(boundary-after["title"]["x"])<=2,("alignment",route,w,boundary,after["title"]["x"])
+   if w==390:assert before==after,"mobile drift"
+   if w==1440:page.screenshot(path=str(OUT/f"{route}-desktop.png"))
+   print("PROTOTYPE "+json.dumps({"route":route,"width":w,"before":before,"after":after},ensure_ascii=False),flush=True)
    page.close()
  browser.close()
