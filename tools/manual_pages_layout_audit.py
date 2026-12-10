@@ -20,17 +20,21 @@ with sync_playwright() as p:
    page.goto("https://sunarodnici.rs/"+route,wait_until="domcontentloaded",timeout=20000)
    page.wait_for_timeout(350)
    before=page.evaluate(JS)
-   page.locator(".page_"+route+" .page-block style").first.evaluate("(e,css)=>e.textContent+=css",css(route))
+   assert page.locator(".page_"+route+" .page-block style").first.evaluate("(e)=>e.textContent").find(css(route))>=0, "production CSS missing"
    after=page.evaluate(JS)
    print("PROTOTYPE "+json.dumps({"route":route,"width":w,"height":h,"before":before,"after":after},ensure_ascii=False),flush=True)
    assert after["doc"]==w,"document overflow"
    assert before["details"]==after["details"],"FAQ details drift"
+   if route=="faq": assert after["details"]==28,"FAQ question count"
    for i,b in enumerate(after["blocks"]):
     if not b["aside"]:assert before["blocks"][i]==b,"image block geometry drift"
     elif w>=1024 and w>=h:
      boundary=b["card"]["x"] if route in ("registration","faq") and b["card"] else b["main"]["x"]
      assert abs(boundary-after["title"]["x"])<=2,("alignment",route,w,boundary,after["title"]["x"])
-   if w<h:assert before==after,"mobile drift"
+   if w<h:
+    assert before==after,"mobile drift"
+    expected=26 if w==390 else 32
+    assert abs(after["title"]["x"]-expected)<=1,"portrait title drift"
    if w==1440:page.screenshot(path=str(OUT/f"{route}-desktop.png"))
    page.close()
  browser.close()
