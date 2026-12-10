@@ -1,6 +1,6 @@
 {
-  "id": "0160-legal-html-preview-desktop-gutters-20261210",
+  "id": "0160-legal-html-apply-desktop-gutters-20261210",
   "stage": "0160",
-  "mode": "preview",
-  "spec_sha": "99a4635fe0e09adf3f4633aece01821d3a79e114"
+  "mode": "apply",
+  "spec_sha": "c02b28711a3f590c42e92797982eb719c7da58f9"
 }
