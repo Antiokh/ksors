@@ -79,3 +79,82 @@ def run(ctx,spec,report):
                   missing_from_live=sorted(set(labels["labels"])-set(fields)),
                   exact_preview_verified=True,fields_modified=0,articles_modified=0)
     return True
+
+def expected_field(row):
+    result=deepcopy(row["before"])
+    result["meta"]["translations"]=row["after_translations"]
+    return result
+
+def apply(ctx,spec,report):
+    from migration.common.runtime import request
+    require(ctx.mode=="apply" and spec.get("operation")=="article_field_labels_apply"
+            and set(spec)=={"stage","mode","state_sha","operation","labels","preview","journal","approval"},
+            "article_labels_apply_request")
+    pin=spec["labels"]
+    require(isinstance(pin,dict) and set(pin)=={"path","sha"} and
+            re.fullmatch(r"migration/decisions/0160-article-field-labels-[a-z0-9-]+\.json",pin["path"])
+            and HEX40.fullmatch(pin["sha"]), "article_labels_pin")
+    labels,_=ctx.private.read(pin["path"],pin["sha"])
+    require(labels.get("collection")=="article" and labels.get("language")==LANG,"article_labels_scope")
+    prev=spec["preview"]
+    require(set(prev)=={"path","sha"} and
+            re.fullmatch(r"migration/runs/0160/0160-article-field-labels-preview-[a-z0-9-]+/[0-9]+-[0-9]+/report\.json",prev["path"])
+            and HEX40.fullmatch(prev["sha"]), "article_labels_preview_pin")
+    proof,_=ctx.private.read(prev["path"],prev["sha"])
+    require(proof.get("status")=="ok" and proof.get("operation")=="article_field_labels_preview"
+            and proof.get("directus_write") is False and proof.get("labels")==pin
+            and proof.get("exact_preview_verified") is True and proof.get("scope_count")==21
+            and proof.get("counts")=={"missing":20,"review_existing":0,"unchanged":1,"review_unmapped":0}
+            and proof.get("missing_from_live")==[] and proof.get("fields_modified")==0
+            and proof.get("checks")=={"request":"ok","dependencies":"ok","directus_auth":"ok","stage":"ok"},
+            "article_labels_preview_not_verified")
+    journal=spec["journal"]
+    require(set(journal)=={"path","sha"} and journal["path"]==proof["journal"]
+            and HEX40.fullmatch(journal["sha"]), "article_labels_journal_pin")
+    require(spec["approval"]=={"actor":"Anton Nazarov","preview_sha":prev["sha"],
+                               "journal_sha":journal["sha"],"labels_sha":pin["sha"]},
+            "article_labels_exact_approval_missing")
+    prior,_=ctx.private.read(proof["backup"]["path"],proof["backup"]["sha"])
+    prior_journal,_=ctx.private.read(journal["path"],journal["sha"])
+    api=Directus(ctx.url,ctx.token)
+    fields=inventory(api)
+    require(fields==prior,"article_fields_metadata_drift")
+    rows=proposed(fields,labels["labels"])
+    require(prior_journal=={"collection":"article","language":LANG,"rows":rows,"missing_from_live":[]},
+            "article_fields_preview_journal_drift")
+    require(len(rows)==21 and set(labels["labels"])==set(fields)
+            and sum(r["state"]=="missing" for r in rows)==20
+            and sum(r["state"]=="unchanged" for r in rows)==1,"article_fields_apply_scope")
+    remote=Private(ctx.private.token)
+    backup_path="migration/backups/0160/article-fields-"+ctx.root.split("/")[-1]+".json"
+    backup_sha=remote.write(backup_path,fields)
+    require(remote.read(backup_path,backup_sha)[0]==prior,"article_fields_backup_mismatch")
+    backup={"path":backup_path,"sha":backup_sha}
+    guard="migration/guards/0160/article-field-labels-"+prev["sha"]+".json"
+    remote.write(guard,{"preview":prev,"journal":journal,"approval":spec["approval"],
+                        "backup":backup,"run_root":ctx.root})
+    report.update(operation=spec["operation"],preview=prev,journal=journal,labels=pin,
+                  backup=backup,guard=guard,scope_count=21,fields_modified=0,articles_modified=0,
+                  results=[{k:r[k] for k in ("field","before_label","proposed_label","state")} for r in rows])
+    expected=deepcopy(fields)
+    for row,result in zip(rows,report["results"]):
+        if row["state"]=="unchanged":
+            continue
+        key=row["field"]
+        path="/fields/article/"+key
+        require(api.get(path)==row["before"],"article_field_prepatch_drift")
+        # No mutation except meta.translations, and no automated retry.
+        ctx.private.write(ctx.root+"/journals/intent-"+key+".json",row)
+        report["directus_write"]=True
+        result["state"]="patch_attempted"
+        request(ctx.url+path,ctx.token,body={"meta":{"translations":row["after_translations"]}},method="PATCH")
+        actual=api.get(path)
+        expected[key]=expected_field(row)
+        require(actual==expected[key],"article_field_readback_mismatch")
+        ctx.private.write(ctx.root+"/journals/verified-"+key+".json",actual)
+        result["state"]="verified"
+        report["fields_modified"]+=1
+    require(inventory(api)==expected,"article_fields_global_readback_mismatch")
+    report["global_readback_completed"]=True
+    report["counts"]={"verified":20,"unchanged":1}
+    return True
