@@ -4,7 +4,7 @@ from migration.common.legal_html import PAGE_FIELDS, BLOCK_FIELDS, inventory
 from migration.common.runtime import Private, require, request, HEX40
 from migration.common.storage import Directus
 
-PIN = "40e22e42979dedaab373a54764e1e1d2f2623c1b"
+PIN = "cdf371bf3a96737b35a504119d71978b1b76cba4"
 
 
 def changes(data, plan):
@@ -26,8 +26,10 @@ def run(ctx, spec, report):
     plan, _ = ctx.private.read(pin["path"], PIN)
     api = Directus(ctx.url, ctx.token)
     data = inventory(api)
-    rows = list(changes(data, plan))
-    backup = {group: before for group, before, *_ in rows}
+    scoped = list(changes(data, plan))
+    backup = {group: before for group, before, *_ in scoped}
+    rows = [row for row in scoped if row[1] != row[3]]
+    require(bool(rows), "document_no_changes")
     remote = Private(ctx.private.token)
     path = "migration/backups/0160/document-" + ctx.root.split("/")[-1] + ".json"
     saved = {"path": path, "sha": remote.write(path, backup)}
