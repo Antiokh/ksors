@@ -4,7 +4,7 @@ from migration.common.legal_html import PAGE_FIELDS, BLOCK_FIELDS, inventory
 from migration.common.runtime import Private, require, request, HEX40
 from migration.common.storage import Directus
 
-PIN = "cdf371bf3a96737b35a504119d71978b1b76cba4"
+PIN = "cc1086e44693f5a35de74fc2d02447a1e6b35bd3"
 
 
 def changes(data, plan):
