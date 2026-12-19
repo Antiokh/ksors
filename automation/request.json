@@ -1,6 +1,6 @@
 {
-  "id": "0160-legal-html-apply-documents-20261219",
+  "id": "0160-legal-html-preview-documents-extended-20261219",
   "stage": "0160",
-  "mode": "apply",
-  "spec_sha": "817e72e9b38df798963bdf273c3f4d709ae77d94"
+  "mode": "preview",
+  "spec_sha": "9f98599252b889ab113fd77d58f18253f0e5e9aa"
 }
