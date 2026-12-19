@@ -133,10 +133,50 @@ def check_registration(row):
     require(before.keys()==after.keys() and all(before[k]==after[k] for k in before if k!="text"), "registration_nontext_drift")
     require(after["text"]=="<style>"+REGISTRATION_CSS+"</style>\n"+before["text"] and "<style" not in before["text"].lower(), "registration_exact_css_drift")
 
+
+EDITORIAL_PATH = "migration/decisions/0160-legal-editorial-20261219.json"
+EDITORIAL_SHA = "8341a81a8ca8234b685c67df2fb0704b2ab88b72"
+EDITORIAL_IDS = {15, 16, 37, 39, 40, 41, 42, 43}
+EDITORIAL_PARENT = {15:5, 16:5, 37:5, 39:14, 40:14, 41:14, 42:14, 43:14}
+
+def check_editorial(row):
+    i = row["id"]
+    before, after = row["before"], row["after"]
+    require(i in EDITORIAL_IDS and before["id"] == after["id"] == i
+            and before["page_id"] == EDITORIAL_PARENT[i] and before["status"] == "published",
+            "legal_editorial_scope")
+    allowed_fields = {"text", "title"} if i == 39 else {"text"}
+    require(before.keys() == after.keys()
+            and all(before[k] == after[k] for k in before if k not in allowed_fields),
+            "legal_editorial_nontext_drift")
+    if i == 39:
+        require(after["title"] == "Вопросы общего характера", "legal_editorial_faq_title")
+    require(before["text"] != after["text"], "legal_editorial_empty")
+    a, b = Content(before["text"]), Content(after["text"])
+    require(bool(b.visible()), "legal_editorial_empty_text")
+    require(re.findall(r"<style>.*?</style>", before["text"], re.S)
+            == re.findall(r"<style>.*?</style>", after["text"], re.S), "legal_editorial_css_drift")
+    allowed = {"div", "details", "summary", "p", "h2", "h3", "h4", "strong", "em", "b", "i", "a", "br", "hr", "ul", "ol", "li", "u", "s", "blockquote", "style"}
+    require(all(tag in allowed and all(k in ("href", "target", "rel", "title", "style", "start", "type") for k,v in attrs) for tag,attrs in b.tags), "legal_editorial_unsafe_markup")
+    require(all(isinstance(x,str) and x.startswith(("https://", "mailto:", "tel:", "/", "#")) and not x.startswith("//") for x in b.links), "legal_editorial_unsafe_href")
+    for tag in ("details", "summary"):
+        require(sum(t==tag for t,_ in a.tags)==sum(t==tag for t,_ in b.tags), "legal_editorial_accordion_drift")
+    require([attrs for t,attrs in a.tags if t in ("details","summary","div")] ==
+            [attrs for t,attrs in b.tags if t in ("details","summary","div")], "legal_editorial_card_drift")
+
 def load_plan(ctx, spec):
     pin = spec["plan"]
-    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH, FAQ_NAV_PATH, HOME_MEMORIAL_PATH, DESKTOP_GUTTERS_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
+    require(set(pin)=={"path","sha"} and pin["path"] in (PLAN_PATH, DESIGN_PATH, REGISTRATION_PATH, MANUAL_PATH, FAQ_NAV_PATH, HOME_MEMORIAL_PATH, DESKTOP_GUTTERS_PATH, EDITORIAL_PATH) and HEX40.fullmatch(pin["sha"]), "legal_plan_pin")
     plan, _ = ctx.private.read(pin["path"], pin["sha"])
+    if pin["path"]==EDITORIAL_PATH:
+        require(pin["sha"]==EDITORIAL_SHA and plan["kind"]=="legal_editorial_exact_v1"
+                and len(plan["rows"])==len(EDITORIAL_IDS) and {r["id"] for r in plan["rows"]}==EDITORIAL_IDS
+                and {p["id"] for p in plan["pages"]}=={5,14}
+                and all(p["alias"]=={5:"legal",14:"faq"}[p["id"]] for p in plan["pages"]),
+                "legal_editorial_plan_scope")
+        for row in plan["rows"]:
+            check_editorial(row)
+        return plan
     if pin["path"]==DESKTOP_GUTTERS_PATH:
         require(plan["kind"]=="manual_desktop_gutters_exact_v1" and len(plan["rows"])==4 and {r["id"] for r in plan["rows"]}==set(MANUAL_ROUTES) and {p["id"] for p in plan["pages"]}==PAGES|{11}, "desktop_gutters_plan_scope")
         require(all(p["alias"]==route for route,page in MANUAL_ROUTES.values() for p in plan["pages"] if p["id"]==page), "desktop_gutters_route_drift")
@@ -206,6 +246,11 @@ def run(ctx,spec,report):
     report.update(operation=op,plan=spec["plan"],backup={"path":backup_path,"sha":backup_sha},scope_count=len(plan["rows"]),results=[],blocks_modified=0,articles_modified=0,pages_modified=0,files_uploaded=0,file_records_deleted=0)
     validate(data,plan)
     rows=[{"id":r["id"],"before_bytes":len(r["before"]["text"].encode()),"after_bytes":len(r["after"]["text"].encode()),"visible_text_equal":True,"link_check":"ok","state":"preview_verified"} for r in plan["rows"]]
+    if plan["kind"] == "legal_editorial_exact_v1":
+        for row, result in zip(plan["rows"], rows):
+            result["visible_text_equal"] = Content(row["before"]["text"]).visible() == Content(row["after"]["text"]).visible()
+            result["link_check"] = "scheme_and_exact_plan_verified"
+            result["fields"] = [k for k in row["before"] if row["before"][k] != row["after"][k]]
     report["results"]=rows
     if ctx.mode=="preview":
         ctx.private.write(ctx.root+"/journals/exact-plan.json",{"plan":spec["plan"],"rows":plan["rows"],"backup":report["backup"]})
@@ -228,7 +273,7 @@ def run(ctx,spec,report):
         ctx.private.write(ctx.root+"/journals/intent-"+str(i)+".json",row)
         report["directus_write"]=True
         result["state"]="patch_attempted"
-        request(ctx.url+"/items/page_content/"+str(i),ctx.token,body={"text":row["after"]["text"]},method="PATCH")
+        request(ctx.url+"/items/page_content/"+str(i),ctx.token,body={k:row["after"][k] for k in row["after"] if row["before"][k]!=row["after"][k]},method="PATCH")
         actual=api.get("/items/page_content/"+str(i),{"fields":BLOCK_FIELDS})
         require(actual==row["after"],"legal_patch_readback")
         expected[i]=actual
